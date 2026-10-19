@@ -165,7 +165,10 @@ namespace TreeCounterAddin
                 _favoritesLoadedForProjectUri = project.URI;
             }
 
-            var visibilityByName = allLayers.ToDictionary(l => l.Name, l => l.IsVisible);
+            // Layer names aren't unique in a map (e.g. the same layer added twice) - a plain
+            // ToDictionary threw on the duplicate and aborted the whole refresh, leaving every
+            // layer dropdown empty. Visible if any same-named layer is visible.
+            var visibilityByName = allLayers.GroupBy(l => l.Name).ToDictionary(g => g.Key, g => g.Any(l => l.IsVisible));
             RebuildFavoriteLayers(visibilityByName);
         }
     }
