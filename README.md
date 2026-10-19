@@ -306,6 +306,13 @@ the Analyze tab, no AI validation), and PDF digitizing: `pdf_add_to_map` (render
 scale), `pdf_view` (zoomable crop with pixel grid), `digitize_features` (trace from pixels),
 `digitize_cogo` (bearing/distance boundary with misclosure + area check). Needs an open map.
 
+For accurate PDF work: calibrate `pdf_add_to_map` with `control_points` (e.g. parcel corners from
+`digitize_cogo`) instead of a plain scale - the affine fit absorbs scanner skew and reports residuals.
+`digitize_features` takes `snap: true`, so vertices only have to be read roughly; they are fitted to
+the drawn linework on the scan. `pdf_view` with `overlay` draws project feature classes on the scan
+for QA. Give every attribute in `fields` on a layer's first call (adding fields later fails once
+the layer is open in Pro); `replace: true` empties a class without needing a schema lock.
+
 PDF rendering uses `pypdfium2`, not part of ArcGIS Pro's Python; install it once:
 
 ```powershell
