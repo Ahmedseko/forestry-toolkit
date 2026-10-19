@@ -151,6 +151,7 @@ namespace TreeCounterAddin
             foreach (var (name, _) in allLayers)
                 AllLayerNames.Add(name);
             RefreshFilteredLayerNames();
+            RefreshFirmsAreaOptions(allLayers.Select(l => l.Name));
 
             var project = Project.Current;
             if (project != null && project.URI != _favoritesLoadedForProjectUri)

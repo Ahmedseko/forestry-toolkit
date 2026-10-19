@@ -528,6 +528,12 @@
                                 <TextBlock Text="{local:Tr Firms_SourceLabel}" Style="{StaticResource FieldLabel}"/>
                                 <ComboBox ItemsSource="{Binding FirmsSources}" SelectedItem="{Binding SelectedFirmsSource}" Margin="0,0,0,8"/>
 
+                                <TextBlock Text="{local:Tr Firms_AreaLabel}" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox ItemsSource="{Binding FirmsAreaOptions}" SelectedItem="{Binding SelectedFirmsArea}" Margin="0,0,0,8"/>
+
+                                <TextBlock Text="{local:Tr Firms_BufferLabel}" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding FirmsBufferKm}" Width="80" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+
                                 <TextBlock Text="{local:Tr Firms_DayRangeLabel}" Style="{StaticResource FieldLabel}"/>
                                 <TextBox Text="{Binding FirmsDayRange}" Width="80" HorizontalAlignment="Left" Margin="0,0,0,8"/>
 

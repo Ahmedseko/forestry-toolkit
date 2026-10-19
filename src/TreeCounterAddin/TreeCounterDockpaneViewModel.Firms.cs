@@ -66,12 +66,49 @@ namespace TreeCounterAddin
             set => SetProperty(ref _selectedFirmsSource, value);
         }
 
-        // FIRMS' own Area API limit - values outside 1-10 are rejected server-side.
-        private int _firmsDayRange = 1;
+        // The API itself caps one request at 10 days - longer ranges are fetched as several
+        // dated 10-day chunks (see LoadFirmsHotspotsAsync), up to MaxFirmsDays.
+        private const int MaxFirmsDays = 30;
+        // Default 2, not 1: FIRMS days are UTC calendar days, so "1" means only today-so-far
+        // in UTC (real check 2026-10-19 07:48 UTC: Kalimantan had 4649 VIIRS-SNPP hotspots
+        // dated yesterday and none dated today - 1 day returned ~37 across all sources).
+        // 2 = yesterday 00:00 UTC to now, the same window as the FIRMS website's "24HRS".
+        private int _firmsDayRange = 2;
         public int FirmsDayRange
         {
             get => _firmsDayRange;
             set => SetProperty(ref _firmsDayRange, value);
+        }
+
+        // Search area = the current map view, or the extent of any one layer (e.g. the
+        // work-site polygon) - plus FirmsBufferKm on every side. The old behaviour (exactly the
+        // visible extent, 1 day) found nothing whenever the view was zoomed in on a small site.
+        internal const string FirmsMapViewOption = "(map view)";
+        public ObservableCollection<string> FirmsAreaOptions { get; } = new() { FirmsMapViewOption };
+
+        private string _selectedFirmsArea = FirmsMapViewOption;
+        public string SelectedFirmsArea
+        {
+            get => _selectedFirmsArea;
+            set => SetProperty(ref _selectedFirmsArea, value);
+        }
+
+        private double _firmsBufferKm = 25;
+        public double FirmsBufferKm
+        {
+            get => _firmsBufferKm;
+            set => SetProperty(ref _firmsBufferKm, value);
+        }
+
+        // Called from SyncFavorites on every layer scan.
+        private void RefreshFirmsAreaOptions(IEnumerable<string> layerNames)
+        {
+            FirmsAreaOptions.Clear();
+            FirmsAreaOptions.Add(FirmsMapViewOption);
+            foreach (var n in layerNames.Distinct())
+                FirmsAreaOptions.Add(n);
+            if (SelectedFirmsArea == null || !FirmsAreaOptions.Contains(SelectedFirmsArea))
+                SelectedFirmsArea = FirmsMapViewOption;
         }
 
         private bool _isLoadingFirms;
@@ -174,11 +211,17 @@ namespace TreeCounterAddin
                     return;
                 }
 
+                var map = MapView.Active.Map;
+                var areaLayer = SelectedFirmsArea;
                 var extent = await QueuedTask.Run(() =>
                 {
-                    var mapExtent = MapView.Active.Extent;
-                    if (mapExtent == null || mapExtent.IsEmpty) return null;
-                    return GeometryEngine.Instance.Project(mapExtent, SpatialReferences.WGS84) as Envelope;
+                    Envelope source = null;
+                    if (areaLayer == null || areaLayer == FirmsMapViewOption)
+                        source = MapView.Active.Extent;
+                    else
+                        source = map.GetLayersAsFlattenedList().FirstOrDefault(l => l.Name == areaLayer)?.QueryExtent();
+                    if (source == null || source.IsEmpty) return null;
+                    return GeometryEngine.Instance.Project(source, SpatialReferences.WGS84) as Envelope;
                 });
                 // GeometryEngine.Project can come back with a non-null Envelope that's still
                 // garbage (NaN, or coordinates outside valid lat/lon range) if the map's own
@@ -189,50 +232,83 @@ namespace TreeCounterAddin
                 // instead of a clear reason why - caught here instead.
                 bool ValidLon(double v) => !double.IsNaN(v) && v >= -180 && v <= 180;
                 bool ValidLat(double v) => !double.IsNaN(v) && v >= -90 && v <= 90;
-                if (extent == null || !ValidLon(extent.XMin) || !ValidLon(extent.XMax) || !ValidLat(extent.YMin) || !ValidLat(extent.YMax)
-                    || extent.XMin >= extent.XMax || extent.YMin >= extent.YMax)
+                if (extent == null || !ValidLon(extent.XMin) || !ValidLon(extent.XMax) || !ValidLat(extent.YMin) || !ValidLat(extent.YMax))
                 {
                     FirmsStatus = Tr(
-                        "Current map extent didn't convert to a valid lat/lon area - zoom to your actual site on the map first (this can happen zoomed out to a world view on a UTM-projected map).",
-                        "Extent map saat ini tidak bisa dikonversi jadi area lat/lon yang valid - zoom dulu ke lokasi kerja Anda di map (bisa terjadi kalau map ter-zoom keluar ke tampilan dunia pada map berproyeksi UTM).");
+                        "That area didn't convert to a valid lat/lon box - zoom to your actual site first, or pick a layer (this can happen zoomed out to a world view on a UTM-projected map).",
+                        "Area itu tidak bisa dikonversi jadi kotak lat/lon yang valid - zoom dulu ke lokasi kerja Anda, atau pilih sebuah layer (bisa terjadi kalau map ter-zoom keluar ke tampilan dunia pada map berproyeksi UTM).");
                     return;
                 }
 
-                var dayRange = Math.Clamp(FirmsDayRange, 1, 10);
-                var bbox = FormattableString.Invariant($"{extent.XMin},{extent.YMin},{extent.XMax},{extent.YMax}");
+                // Pad by FirmsBufferKm on every side (1 deg lat ~ 111.32 km; a degree of longitude
+                // shrinks with cos(lat)). Also what makes a single-point layer usable as an area.
+                var bufferKm = Math.Max(0, FirmsBufferKm);
+                var midLat = (extent.YMin + extent.YMax) / 2;
+                var dLat = bufferKm / 111.32;
+                var dLon = bufferKm / (111.32 * Math.Max(0.05, Math.Cos(midLat * Math.PI / 180)));
+                var west = Math.Max(-180, extent.XMin - dLon);
+                var east = Math.Min(180, extent.XMax + dLon);
+                var south = Math.Max(-90, extent.YMin - dLat);
+                var north = Math.Min(90, extent.YMax + dLat);
+                if (west >= east || south >= north)
+                {
+                    FirmsStatus = Tr("The search area is empty - set a buffer above 0 km.", "Area pencarian kosong - isi buffer lebih dari 0 km.");
+                    return;
+                }
+
+                var dayRange = Math.Clamp(FirmsDayRange, 1, MaxFirmsDays);
+                var bbox = FormattableString.Invariant($"{west:F4},{south:F4},{east:F4},{north:F4}");
                 var sourcesToQuery = SelectedFirmsSource == AllViirsSource ? AllSources : new[] { SelectedFirmsSource };
 
-                // Fired off together instead of one at a time - each source is an independent
-                // HTTP round-trip against the same bbox/day range, so awaiting them
-                // sequentially in a loop was paying for 4 round-trips back to back (real
-                // complaint, 2026-08-26: "loading agak lama") when the real wait is just the
-                // slowest single one.
-                FirmsStatus = Tr($"Loading {sourcesToQuery.Length} source(s)...", $"Memuat {sourcesToQuery.Length} source...");
-                async Task<(string Source, List<FirmsHotspot> Rows, bool Failed)> FetchSourceAsync(string source)
+                // <=10 days: one undated request per source (ends today, FIRMS' own default).
+                // Longer: dated 10-day chunks, each covering [start .. start+days-1] (FIRMS Area
+                // API semantics when a date is given), newest chunk first.
+                var today = DateTime.UtcNow.Date;
+                var windows = new List<(string Date, int Days)>();
+                if (dayRange <= 10)
+                    windows.Add((null, dayRange));
+                else
+                    for (int done = 0; done < dayRange; done += 10)
+                    {
+                        var n = Math.Min(10, dayRange - done);
+                        windows.Add((today.AddDays(-(done + n - 1)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), n));
+                    }
+
+                // Fired off together (4 at a time) instead of one after another - each is an
+                // independent HTTP round-trip, so the wait is the slowest one, not the sum (real
+                // complaint, 2026-08-26: "loading agak lama"). The cap keeps a 30-day x 4-source
+                // query from opening 12 connections at once against FIRMS' transaction limit.
+                var total = sourcesToQuery.Length * windows.Count;
+                FirmsStatus = Tr($"Loading {sourcesToQuery.Length} source(s), {dayRange} day(s)...", $"Memuat {sourcesToQuery.Length} source, {dayRange} hari...");
+                using var gate = new SemaphoreSlim(4);
+                async Task<(string Source, List<FirmsHotspot> Rows, bool Failed)> FetchAsync(string source, string date, int days)
                 {
-                    var url = $"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{FirmsMapKey}/{source}/{bbox}/{dayRange}";
+                    await gate.WaitAsync(_firmsCts.Token);
                     try
                     {
+                        var url = $"https://firms.modaps.eosdis.nasa.gov/api/area/csv/{FirmsMapKey}/{source}/{bbox}/{days}" + (date == null ? "" : $"/{date}");
                         var csv = await FirmsHttp.GetStringAsync(url, _firmsCts.Token);
                         // A bad key or bad params comes back as a plain-text one-liner (e.g.
                         // "Invalid MAP_KEY") instead of CSV - catch that before trying to
-                        // parse it as data rows. One source erroring shouldn't sink a merged
-                        // query over several sources, so this only skips that one source
-                        // (same as sgis's FirmsRefreshWorker) rather than aborting outright -
-                        // it still aborts below if literally every source failed.
+                        // parse it as data rows. One request erroring shouldn't sink a merged
+                        // query over several, so it only marks that source failed (same as
+                        // sgis's FirmsRefreshWorker) - it still aborts below if literally every
+                        // request failed.
                         if (!csv.Contains(',')) return (source, new List<FirmsHotspot>(), true);
                         return (source, ParseFirmsCsv(csv), false);
                     }
-                    catch (Exception) when (sourcesToQuery.Length > 1)
+                    catch (Exception) when (total > 1 && !_firmsCts.IsCancellationRequested)
                     {
                         return (source, new List<FirmsHotspot>(), true);
                     }
+                    finally { gate.Release(); }
                 }
 
-                var results = await Task.WhenAll(sourcesToQuery.Select(FetchSourceAsync));
+                var results = await Task.WhenAll(sourcesToQuery.SelectMany(src => windows.Select(w => FetchAsync(src, w.Date, w.Days))));
                 var rows = results.SelectMany(r => r.Rows).ToList();
-                var failedSources = results.Where(r => r.Failed).Select(r => r.Source).ToList();
-                if (rows.Count == 0 && failedSources.Count == sourcesToQuery.Length)
+                var failedSources = results.Where(r => r.Failed).Select(r => r.Source).Distinct().ToList();
+                var perSource = string.Join(", ", sourcesToQuery.Select(src => $"{src.Replace("_NRT", "")}: {results.Where(r => r.Source == src).Sum(r => r.Rows.Count)}"));
+                if (rows.Count == 0 && results.All(r => r.Failed))
                 {
                     FirmsStatus = Tr($"FIRMS error on every source queried ({string.Join(", ", failedSources)}).",
                         $"Error FIRMS di semua source yang di-query ({string.Join(", ", failedSources)}).");
@@ -244,7 +320,7 @@ namespace TreeCounterAddin
                     // Shows the actual lat/lon box that was searched - a genuine "no fires
                     // this week" and "the extent used was nowhere near where you meant" look
                     // identical otherwise, and only one of them means try a wider day range.
-                    var areaNote = FormattableString.Invariant($" (area searched: {extent.YMin:F2},{extent.XMin:F2} to {extent.YMax:F2},{extent.XMax:F2})");
+                    var areaNote = FormattableString.Invariant($" (area searched: {south:F2},{west:F2} to {north:F2},{east:F2}, incl. {bufferKm:F0} km buffer, last {dayRange} day(s) - try a bigger buffer or more days)");
                     FirmsStatus = Tr($"Done: no fire hotspots found for this area/date range.{areaNote}",
                         $"Selesai: tidak ada titik panas ditemukan untuk area/rentang tanggal ini.{areaNote}");
                     return;
@@ -252,7 +328,6 @@ namespace TreeCounterAddin
 
                 var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
                 var outputFc = Path.Combine(project.DefaultGeodatabasePath, $"FirmsHotspots_{stamp}");
-                var map = MapView.Active.Map;
 
                 var created = await CreateFirmsFeatureClassAsync(outputFc, SpatialReferences.WGS84);
                 if (!created)
@@ -271,8 +346,8 @@ namespace TreeCounterAddin
 
                 var failedNote = failedSources.Count == 0 ? "" :
                     Tr($" ({string.Join(", ", failedSources)} failed, rest OK.)", $" ({string.Join(", ", failedSources)} gagal, sisanya OK.)");
-                FirmsStatus = Tr($"Done: {rows.Count} fire hotspot(s) loaded ({string.Join("+", sourcesToQuery)}, last {dayRange} day(s)).{failedNote}",
-                    $"Selesai: {rows.Count} titik panas dimuat ({string.Join("+", sourcesToQuery)}, {dayRange} hari terakhir).{failedNote}");
+                FirmsStatus = Tr($"Done: {rows.Count} fire hotspot(s) loaded, last {dayRange} day(s), area incl. {bufferKm:F0} km buffer [{perSource}].{failedNote}",
+                    $"Selesai: {rows.Count} titik panas dimuat, {dayRange} hari terakhir, area + buffer {bufferKm:F0} km [{perSource}].{failedNote}");
             }
             catch (OperationCanceledException)
             {
