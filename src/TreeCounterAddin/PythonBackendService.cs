@@ -534,6 +534,55 @@ namespace TreeCounterAddin
             return process;
         }
 
+        // Generic one-shot call for scripts that take a single JSON request and write a
+        // single JSON summary (--request/--summary), e.g. pdf_digitize.py for the MCP
+        // digitizing tools. Python-side SystemExit messages come back as the exception text.
+        public static async Task<JsonElement> RunJsonScriptAsync(
+            string scriptName, System.Text.Json.Nodes.JsonObject request, CancellationToken cancellationToken = default)
+        {
+            var pythonExe = File.Exists(ProPythonExe) ? ProPythonExe : "python";
+            var scriptPath = Path.GetFullPath(Path.Combine(BackendDir, scriptName));
+            if (!File.Exists(scriptPath))
+                throw new FileNotFoundException($"Script not found: {scriptPath}");
+
+            var requestPath = Path.Combine(Path.GetTempPath(), $"req_{Guid.NewGuid():N}.json");
+            var summaryPath = Path.Combine(Path.GetTempPath(), $"sum_{Guid.NewGuid():N}.json");
+            await File.WriteAllTextAsync(requestPath, request.ToJsonString(), cancellationToken);
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = pythonExe,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                psi.ArgumentList.Add(scriptPath);
+                psi.ArgumentList.Add("--request"); psi.ArgumentList.Add(requestPath);
+                psi.ArgumentList.Add("--summary"); psi.ArgumentList.Add(summaryPath);
+
+                using var process = new Process { StartInfo = psi };
+                process.Start();
+                var stdout = process.StandardOutput.ReadToEndAsync();
+                var stderr = await process.StandardError.ReadToEndAsync();
+                await process.WaitForExitAsync(cancellationToken);
+                await stdout;
+
+                if (process.ExitCode != 0)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(stderr)
+                        ? $"python.exe exited with code {process.ExitCode} and no error output." : stderr.Trim());
+
+                using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(summaryPath, cancellationToken));
+                return doc.RootElement.Clone();
+            }
+            finally
+            {
+                try { File.Delete(requestPath); } catch { /* best effort */ }
+                try { File.Delete(summaryPath); } catch { /* best effort */ }
+            }
+        }
+
         // Raster-free round trip via backend/check_api_key.py, for the "Test Key" button -
         // much cheaper/faster than kicking off a full detection just to validate a key.
         public static async Task<(bool Ok, string Message)> TestApiKeyAsync(

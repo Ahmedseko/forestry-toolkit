@@ -171,7 +171,11 @@ namespace TreeCounterAddin
           {"name":"list_layers","description":"List the layers of the active ArcGIS Pro map (name, type, source path). Use it to find valid raster_layer / exclude_area_layer names.","inputSchema":{"type":"object","properties":{}}},
           {"name":"detect_trees","description":"Detect and count trees in an orthophoto raster layer. Result is added to the map as a point layer. Runs for minutes on large rasters.","inputSchema":{"type":"object","properties":{"raster_layer":{"type":"string","description":"Name of an RGB raster layer in the active map."},"profile":{"type":"string","enum":["Oil Palm Plantation","Natural Forest"],"description":"Default: Oil Palm Plantation."},"exclude_area_layer":{"type":"string","description":"Optional polygon layer whose area is excluded."},"exclude_cleared":{"type":"boolean","description":"Drop detections on cleared/bare ground (default true, roughly doubles run time)."}},"required":["raster_layer"]}},
           {"name":"detect_land_clearing","description":"Find cleared/bare-ground areas in an orthophoto raster layer. Result is added to the map as a polygon layer.","inputSchema":{"type":"object","properties":{"raster_layer":{"type":"string","description":"Name of an RGB raster layer in the active map."},"min_area_ha":{"type":"number","description":"Minimum polygon area in hectares (default 0.01)."},"exclude_area_layer":{"type":"string","description":"Optional polygon layer whose area is excluded."}},"required":["raster_layer"]}},
-          {"name":"extract_roads","description":"Extract road/trail centerlines from an orthophoto raster layer. Result is added to the map as a line layer.","inputSchema":{"type":"object","properties":{"raster_layer":{"type":"string","description":"Name of an RGB raster layer in the active map."},"min_dangle_m":{"type":"number","description":"Drop dangling stubs shorter than this, in metres (default 5)."},"max_width_m":{"type":"number","description":"0 = off (default). Per-site knob to cut quarry/stockpile pockets."}},"required":["raster_layer"]}}
+          {"name":"extract_roads","description":"Extract road/trail centerlines from an orthophoto raster layer. Result is added to the map as a line layer.","inputSchema":{"type":"object","properties":{"raster_layer":{"type":"string","description":"Name of an RGB raster layer in the active map."},"min_dangle_m":{"type":"number","description":"Drop dangling stubs shorter than this, in metres (default 5)."},"max_width_m":{"type":"number","description":"0 = off (default). Per-site knob to cut quarry/stockpile pockets."}},"required":["raster_layer"]}},
+          {"name":"pdf_add_to_map","description":"Step 1 of PDF digitizing. Renders a PDF page (e.g. a scanned survey) to a PNG, calibrates pixel->ground units from the drawing scale, and adds it to the map as a raster. Assumes the drawing's north is page-up and ground y grows upward from the page's bottom-left corner. All later pixel coordinates are in this render's pixel space (top-left origin, x right, y down). Give either units_per_inch (e.g. 40 for '1 inch = 40 ft' on a page printed at true size) or scale_p1 + scale_p2 + scale_distance (two pixels a known distance apart, e.g. the ends of the graphic scale bar - use after pdf_view).","inputSchema":{"type":"object","properties":{"pdf_path":{"type":"string"},"page":{"type":"integer","description":"1-based, default 1."},"dpi":{"type":"number","description":"Render resolution, default 100. Pixel coords depend on it, keep it for the whole job."},"units_per_inch":{"type":"number","description":"Ground units per page inch, e.g. 40."},"scale_p1":{"type":"array","items":{"type":"number"},"description":"[px,py] of a scale-bar point."},"scale_p2":{"type":"array","items":{"type":"number"},"description":"[px,py] of another scale-bar point."},"scale_distance":{"type":"number","description":"Real distance between scale_p1 and scale_p2, in ground units."},"crs_wkid":{"type":"integer","description":"Coordinate system of the ground units (e.g. 2261 = NAD83 NY Central ftUS). Omit for an unreferenced local drawing."},"origin":{"type":"array","items":{"type":"number"},"description":"Ground [x,y] of the page's bottom-left corner. Default [0,0]; give a real anchor only if one is known."}},"required":["pdf_path"]}},
+          {"name":"pdf_view","description":"Returns a PNG of the calibrated PDF page (or a crop of it) with a labelled pixel grid so you can read pixel coordinates and small text. Crops under ~1600px are zoomed up to 4x; zoom in on dimensions/labels before reading them. Run pdf_add_to_map first.","inputSchema":{"type":"object","properties":{"pdf_path":{"type":"string"},"page":{"type":"integer"},"crop":{"type":"array","items":{"type":"number"},"description":"[x0,y0,x1,y1] in full-page pixels; omit for the whole page."},"grid":{"type":"integer","description":"Grid spacing in full-page pixels, default 100 (use 25-50 when zoomed in)."},"max_side":{"type":"integer","description":"Longest output side in px, default 1600."}},"required":["pdf_path"]}},
+          {"name":"digitize_features","description":"Trace features from the calibrated PDF into a feature class (created in the project's default geodatabase and added to the map; appended to if it already exists). Vertices are page pixel coordinates [px,py] read from pdf_view. Use one layer per feature type (e.g. buildings, roads, manholes). For property boundaries with printed bearings/distances prefer digitize_cogo - it is exact.","inputSchema":{"type":"object","properties":{"pdf_path":{"type":"string"},"page":{"type":"integer"},"layer_name":{"type":"string","description":"Feature class / layer name, letters-digits-underscore."},"geometry":{"type":"string","enum":["point","line","polygon"]},"features":{"type":"array","items":{"type":"object","properties":{"points":{"type":"array","items":{"type":"array","items":{"type":"number"}},"description":"[[px,py],...]; 1 point for point, >=2 for line, >=3 for polygon."},"attributes":{"type":"object","description":"Text attributes, e.g. {\"label\":\"HOUSE\"}; fields are created on demand."}},"required":["points"]}}},"required":["pdf_path","layer_name","geometry","features"]}},
+          {"name":"digitize_cogo","description":"Build a boundary from surveyor bearing/distance calls (COGO) - exact, unlike tracing. Starts at start_px (a pixel you read off the scan) or start (ground x,y), walks each leg, and for polygons reports misclosure, precision and area so you can check them against the plan (printed acreage, 'closure' notes). Bearings look like S 88°16'11\" E; distances are in the plan's ground units. Creates/appends a feature class like digitize_features. Polygons are closed automatically.","inputSchema":{"type":"object","properties":{"pdf_path":{"type":"string"},"page":{"type":"integer"},"layer_name":{"type":"string"},"geometry":{"type":"string","enum":["line","polygon"]},"start_px":{"type":"array","items":{"type":"number"},"description":"[px,py] starting corner."},"start":{"type":"array","items":{"type":"number"},"description":"Ground [x,y] starting corner (alternative to start_px)."},"legs":{"type":"array","items":{"type":"object","properties":{"bearing":{"type":"string"},"distance":{"type":"number"}},"required":["bearing","distance"]}},"attributes":{"type":"object"}},"required":["pdf_path","layer_name","geometry","legs"]}}
         ]
         """;
 
@@ -181,10 +185,22 @@ namespace TreeCounterAddin
             var args = p.TryGetProperty("arguments", out var a) ? a : default;
             try
             {
-                string text;
+                ToolOutput o;
                 if (name == "list_layers")
                 {
-                    text = await ListLayersAsync();
+                    o = await ListLayersAsync();
+                }
+                else if (name.StartsWith("pdf_") || name.StartsWith("digitize_"))
+                {
+                    // quick calls, no need to serialise against a long analysis run
+                    o = name switch
+                    {
+                        "pdf_add_to_map" => await PdfAddToMapAsync(args),
+                        "pdf_view" => await PdfViewAsync(args),
+                        "digitize_features" => await DigitizeAsync(args, "digitize"),
+                        "digitize_cogo" => await DigitizeAsync(args, "cogo"),
+                        _ => throw new ArgumentException($"Unknown tool: {name}"),
+                    };
                 }
                 else
                 {
@@ -192,7 +208,7 @@ namespace TreeCounterAddin
                         throw new InvalidOperationException("Another analysis is already running - wait for it to finish.");
                     try
                     {
-                        text = name switch
+                        o = name switch
                         {
                             "detect_trees" => await DetectTreesAsync(args),
                             "detect_land_clearing" => await DetectLandClearingAsync(args),
@@ -202,12 +218,21 @@ namespace TreeCounterAddin
                     }
                     finally { Busy.Release(); }
                 }
-                return new { content = new[] { new { type = "text", text } }, isError = false };
+                var content = new List<object> { new { type = "text", text = o.Text } };
+                if (o.ImagePath != null)
+                    content.Add(new { type = "image", data = Convert.ToBase64String(await File.ReadAllBytesAsync(o.ImagePath)), mimeType = "image/png" });
+                return new { content, isError = false };
             }
             catch (Exception ex)
             {
                 return new { content = new[] { new { type = "text", text = ex.Message } }, isError = true };
             }
+        }
+
+        // A tool's reply: JSON/text, optionally with a PNG the client should look at.
+        private readonly record struct ToolOutput(string Text, string ImagePath = null)
+        {
+            public static implicit operator ToolOutput(string text) => new(text);
         }
 
         private static string Str(JsonElement a, string key) =>
@@ -228,7 +253,7 @@ namespace TreeCounterAddin
             return MapView.Active.Map;
         }
 
-        private static async Task<string> ListLayersAsync()
+        private static async Task<ToolOutput> ListLayersAsync()
         {
             var map = ActiveMap();
             var layers = await QueuedTask.Run(() => map.GetLayersAsFlattenedList().Select(l => new
@@ -272,6 +297,56 @@ namespace TreeCounterAddin
                 if (LayerFactory.Instance.CreateLayer(new Uri(outputFc), map, layerName: layerName) is FeatureLayer layer)
                     layer.SetRenderer(new CIMSimpleRenderer { Symbol = symbol().MakeSymbolReference() });
             });
+
+        // ---- PDF digitizing (backend/pdf_digitize.py does the real work) ----
+
+        // Passes the tool's own arguments straight through as the script's request, so the
+        // argument names in ToolsJson are the script's field names.
+        private static async Task<JsonElement> RunPdfScriptAsync(JsonElement args, string cmd, bool needsGdb = false)
+        {
+            var req = args.ValueKind == JsonValueKind.Object ? JsonNode.Parse(args.GetRawText()).AsObject() : new JsonObject();
+            req["cmd"] = cmd;
+            if (needsGdb)
+                req["out_gdb"] = (Project.Current ?? throw new InvalidOperationException("No open ArcGIS Pro project.")).DefaultGeodatabasePath;
+            return await PythonBackendService.RunJsonScriptAsync("pdf_digitize.py", req);
+        }
+
+        // Renders + calibrates the page (pixel -> ground units) and drops it in the map as a
+        // georeferenced raster, at the bottom so digitized layers draw over it.
+        private static async Task<ToolOutput> PdfAddToMapAsync(JsonElement a)
+        {
+            var map = ActiveMap();
+            var r = await RunPdfScriptAsync(a, "calibrate");
+            var png = r.GetProperty("png").GetString();
+            var name = Path.GetFileNameWithoutExtension(png);
+            await QueuedTask.Run(() =>
+            {
+                if (!map.GetLayersAsFlattenedList().Any(l => l.Name == name))
+                    LayerFactory.Instance.CreateLayer<RasterLayer>(
+                        new LayerCreationParams(new Uri(png)) { Name = name, MapMemberPosition = MapMemberPosition.AddToBottom }, map);
+            });
+            return r.GetRawText();
+        }
+
+        private static async Task<ToolOutput> PdfViewAsync(JsonElement a)
+        {
+            var r = await RunPdfScriptAsync(a, "preview");
+            return new ToolOutput(r.GetRawText(), r.GetProperty("preview_png").GetString());
+        }
+
+        private static async Task<ToolOutput> DigitizeAsync(JsonElement a, string cmd)
+        {
+            var map = ActiveMap();
+            var r = await RunPdfScriptAsync(a, cmd, needsGdb: true);
+            var fc = r.GetProperty("output_fc").GetString();
+            var name = Str(a, "layer_name");
+            await QueuedTask.Run(() =>
+            {
+                if (!map.GetLayersAsFlattenedList().Any(l => l.Name == name))
+                    LayerFactory.Instance.CreateLayer(new Uri(fc), map, layerName: name);
+            });
+            return r.GetRawText();
+        }
 
         private static async Task<string> DetectTreesAsync(JsonElement a)
         {

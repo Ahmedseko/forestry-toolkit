@@ -290,3 +290,24 @@ etc.), original to this repo. The detection algorithms in `backend/` are
 ported from the QGIS plugin LandTree Analyzer (see each module's docstring
 for which functions came from where) — check that plugin's own license
 before redistributing this project if that matters for your use case.
+
+## MCP server (Claude Code / Claude Desktop -> ArcGIS Pro)
+
+The add-in starts an MCP server inside ArcGIS Pro at startup (`McpServer.cs`,
+`http://127.0.0.1:8765/mcp/`, localhost only). Auth is a bearer token generated on first
+run and kept in `%LOCALAPPDATA%\LandTreeAnalyzer\mcp-token.txt`:
+
+```powershell
+claude mcp add --transport http arcgis http://127.0.0.1:8765/mcp/ --header "Authorization: Bearer $(Get-Content $env:LOCALAPPDATA\LandTreeAnalyzer\mcp-token.txt)"
+```
+
+Tools: `list_layers`, `detect_trees`, `detect_land_clearing`, `extract_roads` (same defaults as
+the Analyze tab, no AI validation), and PDF digitizing: `pdf_add_to_map` (render + calibrate
+scale), `pdf_view` (zoomable crop with pixel grid), `digitize_features` (trace from pixels),
+`digitize_cogo` (bearing/distance boundary with misclosure + area check). Needs an open map.
+
+PDF rendering uses `pypdfium2`, not part of ArcGIS Pro's Python; install it once:
+
+```powershell
+& "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe" -m pip install --target "$env:LOCALAPPDATA\LandTreeAnalyzer\pylibs" pypdfium2
+```
