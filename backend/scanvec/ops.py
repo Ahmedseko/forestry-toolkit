@@ -211,6 +211,8 @@ def unassign(st, faces=(), edges=(), layer=None):
 def _free_ends(m):
     deg = {}
     for a, b, c in m.segs:
+        if c in m.overlay:          # dashed / faint overlay lines never make a solid end "connected"
+            continue
         deg.setdefault(a, []).append((b, c))
         deg.setdefault(b, []).append((a, c))
     return {v: nb[0] for v, nb in deg.items() if len(nb) == 1}
@@ -249,7 +251,7 @@ def bridges(st, mode="suggest", max_gap=24.0, max_angle=12.0, min_ink=0.0, only_
             du = du / max(np.hypot(*du), 1e-9)
             ang2 = math.degrees(math.acos(max(-1.0, min(1.0, float(-du @ g) / gl))))
             perp = abs(float(g[0] * d[1] - g[1] * d[0]))
-            if ang <= max_angle and ang2 <= max_angle and perp <= 3.0:
+            if ang <= max_angle and ang2 <= max_angle and perp <= max(3.0, 0.08 * gl):
                 if best is None or gl < best["gap"]:
                     best = {"kind": "collinear", "from": int(v), "to_vertex": int(u), "gap": gl, "xy": [float(q[0]), float(q[1])]}
         # (b) ray hits a segment ahead
@@ -270,6 +272,27 @@ def bridges(st, mode="suggest", max_gap=24.0, max_angle=12.0, min_ink=0.0, only_
                     continue
                 if best is None or t < best["gap"]:
                     best = {"kind": "ray", "from": int(v), "to_chain": int(cj), "gap": t, "xy": [float(inter.x), float(inter.y)]}
+        # (c) L-corner: this end and another free end both run into the point where their lines cross
+        if best is None:
+            for u, (nbu, cu) in ends.items():
+                if u == v or cu == cid:
+                    continue
+                q = ends_xy[u]
+                du = q - m.V[nbu]
+                lu = float(np.hypot(*du))
+                if lu < 1e-6:
+                    continue
+                du = du / lu
+                cr = d[0] * du[1] - d[1] * du[0]
+                if abs(cr) < 0.5:                      # need >= 30 deg
+                    continue
+                t1 = ((q[0] - p[0]) * du[1] - (q[1] - p[1]) * du[0]) / cr
+                t2 = ((q[0] - p[0]) * d[1] - (q[1] - p[1]) * d[0]) / cr
+                if -3.0 <= t1 <= max_gap and -3.0 <= t2 <= max_gap:
+                    cost = abs(t1) + abs(t2)
+                    if best is None or cost < best["gap"]:
+                        X = p + d * t1
+                        best = {"kind": "corner", "from": int(v), "to_vertex": int(u), "gap": cost, "xy": [float(X[0]), float(X[1])]}
         if best is not None:
             seg = np.linspace(p, best["xy"], max(2, int(best["gap"] / 2)))
             ink = float((sheet.samp(seg) > 60).mean()) if len(seg) > 1 else 1.0
@@ -281,9 +304,17 @@ def bridges(st, mode="suggest", max_gap=24.0, max_angle=12.0, min_ink=0.0, only_
     res = {"candidates": len(cand), "items": [dict(c, gap=round(c["gap"], 2)) for c in cand[:100]]}
     if mode == "apply":
         n = 0
+        done = set()
         for c in cand:
+            key = tuple(sorted((c["from"], c.get("to_vertex", -1)))) if c["kind"] == "corner" else (c["from"],)
+            if key in done:
+                continue
+            done.add(key)
             st.chains[st.next_chain] = np.array([m.V[c["from"]], c["xy"]])
             st.next_chain += 1
+            if c["kind"] == "corner":
+                st.chains[st.next_chain] = np.array([m.V[c["to_vertex"]], c["xy"]])
+                st.next_chain += 1
             n += 1
         rebuild(st)
         res["applied"] = n

@@ -48,12 +48,19 @@ def load_native_gray(pdf, page=1, dpi=300):
     return g, info
 
 
-def ink_mask(gray, thr=None):
-    """Confident ink mask. Default threshold: Otsu on the page, clipped to a sane band (dark ink on light paper)."""
+def ink_mask(gray, thr=None, hysteresis=25.0):
+    """Ink mask. thr: Otsu on the page clipped to a sane band (dark ink on light paper). With hysteresis > 0, pixels up to
+    `hysteresis` grey levels lighter than thr count as ink when they are connected to confident ink - this recovers thin or
+    faded continuations of strokes (photocopies) without turning paper noise into lines."""
     if thr is None:
         from skimage.filters import threshold_otsu
         thr = float(np.clip(threshold_otsu(gray[::4, ::4]), 110, 175))
-    return gray < thr, thr
+    strong = gray < thr
+    if hysteresis and hysteresis > 0:
+        from skimage.filters import apply_hysteresis_threshold
+        d = 255.0 - gray.astype(np.float32)
+        return apply_hysteresis_threshold(d, 255.0 - (thr + hysteresis), 255.0 - thr), thr
+    return strong, thr
 
 
 def clean_ink(ink, min_area=6):

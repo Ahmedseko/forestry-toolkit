@@ -97,8 +97,10 @@ def prepare(pdf, page=1, dpi=300, comp_min_len=250.0, log=None, faint=True):
     log("ink thr %.0f, skeleton %d px (%.0fs)" % (thr, int(sk.sum()), time.time() - t0))
     pg = core.PixelGraph(sk)
     log("pixel graph %s (%.0fs)" % (pg.summary(), time.time() - t0))
+    scale = max(0.5, float(info.get('native_dpi', 300.0)) / 300.0)     # pixel thresholds are tuned for 300 dpi
+    comp_min_len = comp_min_len * scale
     T = topo.Topo(pg, width_at)
-    pruned = T.prune_spurs()
+    pruned = T.prune_spurs(scale=scale)
     log("pruned %d spurs/ticks (%.0fs)" % (pruned, time.time() - t0))
     sheet = fit.Sheet(gray)
     R = geom.build_geometry(sheet, T, comp_min_len=comp_min_len)
@@ -106,7 +108,7 @@ def prepare(pdf, page=1, dpi=300, comp_min_len=250.0, log=None, faint=True):
     st.chains = {int(k): np.asarray(v) for k, v in R["chains"].items()}
     # dashed / dash-dot lines among the short components -> one logical edge per run (overlay: never splits faces)
     small = [c for c in T.components() if c["length"] < comp_min_len]
-    runs = dashes.find_dashed_runs(T, small)
+    runs = dashes.find_dashed_runs(T, small, min_span=90.0 * scale)
     for r in runs:
         cid = st.next_chain
         st.next_chain += 1

@@ -94,7 +94,7 @@ class Topo:
         L = np.hypot(*v)
         return v / L if L > 0 else np.array([1.0, 0.0])
 
-    def prune_spurs(self, spur_len=None, tick_len=80.0, perp_tol=75.0):
+    def prune_spurs(self, spur_len=None, tick_len=80.0, perp_tol=75.0, scale=1.0):
         """terminal chains attached to a junction that are short: spur or hatch tick (roughly perpendicular to the through line).
         Iterates because removing a tick merges the wall and can expose the next spur."""
         removed = 0
@@ -113,13 +113,13 @@ class Topo:
                 free, att = (a, b) if da == 1 else (b, a)
                 L = self.length(c)
                 w = self.width_at(*self.nodes[att]["xy"]) if self.width_at else 5.0
-                sl = spur_len if spur_len is not None else max(12.0, 2.5 * w)
+                sl = spur_len if spur_len is not None else max(12.0 * scale, 2.5 * w)
                 if self.degree(att) < 3:
                     continue
                 kind = None
                 if L <= sl:
                     kind = "spur"
-                elif L <= tick_len:
+                elif L <= tick_len * scale:
                     # tick = roughly perpendicular to the other (through) chains at the attachment node
                     others = [x for x in self.adj[att] if x != cid]
                     if len(others) == 2:
