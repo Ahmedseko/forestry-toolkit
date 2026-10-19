@@ -318,3 +318,18 @@ PDF rendering uses `pypdfium2`, not part of ArcGIS Pro's Python; install it once
 ```powershell
 & "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe" -m pip install --target "$env:LOCALAPPDATA\LandTreeAnalyzer\pylibs" pypdfium2
 ```
+
+### Scan digitizing (graph-first): `scan_*` tools
+
+For scanned plans use the `scan_*` tools (backend: `backend/scan_cli.py` + `backend/scanvec/`), not `digitize_*`:
+
+1. `scan_prepare` reads the embedded scan at native resolution, thins ink to a skeleton, builds a planar graph with ONE shared
+   vertex table and fits every straight edge to the grayscale (sub-pixel). Dashed and faint lines become overlay edges.
+2. `scan_view` / `scan_list` show numbered faces, edges and vertices - the assistant picks **ids**, never coordinates.
+3. `scan_assign` labels faces/edges/points; `scan_calibrate` (from `scan_cogo` corners) fits pixel -> ground;
+   `scan_edit` regularizes (exact parallel/perpendicular per building cluster), closes breaks, removes noise edges.
+4. `scan_qa` must pass before `scan_commit` (overlap, stroke-centre offset, near-miss ends); commit reads layers back.
+
+Because neighbouring faces share vertices, polygons cannot overlap or leave gaps. Regression test with known geometry:
+`python -m scanvec.selftest` (synthetic drawing, measured IoU / boundary error in pixels).
+Measured on the 250521 survey: houses IoU 0.99 vs hand work, calibration RMS 0.05 ft from five parcel corners.

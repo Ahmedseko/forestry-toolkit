@@ -583,6 +583,26 @@ namespace TreeCounterAddin
             }
         }
 
+
+        // Starts a backend script that follows the --request/--summary contract WITHOUT waiting for it (long jobs such as
+        // scan_prepare report their own progress through the session folder; the caller polls). Output files go to %TEMP%.
+        public static Process StartJsonScriptDetached(string scriptName, System.Text.Json.Nodes.JsonObject request)
+        {
+            var pythonExe = File.Exists(ProPythonExe) ? ProPythonExe : "python";
+            var scriptPath = Path.GetFullPath(Path.Combine(BackendDir, scriptName));
+            if (!File.Exists(scriptPath))
+                throw new FileNotFoundException($"Script not found: {scriptPath}");
+            var id = Guid.NewGuid().ToString("N");
+            var requestPath = Path.Combine(Path.GetTempPath(), $"job_req_{id}.json");
+            var summaryPath = Path.Combine(Path.GetTempPath(), $"job_sum_{id}.json");
+            File.WriteAllText(requestPath, request.ToJsonString());
+            var psi = new ProcessStartInfo { FileName = pythonExe, UseShellExecute = false, CreateNoWindow = true };
+            psi.ArgumentList.Add(scriptPath);
+            psi.ArgumentList.Add("--request"); psi.ArgumentList.Add(requestPath);
+            psi.ArgumentList.Add("--summary"); psi.ArgumentList.Add(summaryPath);
+            return Process.Start(psi);
+        }
+
         // Raster-free round trip via backend/check_api_key.py, for the "Test Key" button -
         // much cheaper/faster than kicking off a full detection just to validate a key.
         public static async Task<(bool Ok, string Message)> TestApiKeyAsync(

@@ -53,6 +53,14 @@ Get-ChildItem (Join-Path $PSScriptRoot "backend") -File |
     Where-Object { $_.Name -notlike "test_*" } |
     Copy-Item -Destination $backendDest
 
+# scanvec/ (graph-first scan digitizing package behind the scan_* MCP tools) - a subfolder, so the -File copy above misses it.
+$scanvecSrc = Join-Path $PSScriptRoot "backend\scanvec"
+if (Test-Path $scanvecSrc) {
+    $scanvecDest = Join-Path $backendDest "scanvec"
+    New-Item -ItemType Directory -Path $scanvecDest -Force | Out-Null
+    Get-ChildItem $scanvecSrc -File -Filter *.py | Copy-Item -Destination $scanvecDest
+}
+
 # Templates/ (e.g. the Excel cruising-data template) ships the same way as backend/ -
 # resolved at runtime via AppDomain.CurrentDomain.BaseDirectory, not a repo-relative path.
 Copy-Item (Join-Path $proj "Templates") -Destination $installDir -Recurse
