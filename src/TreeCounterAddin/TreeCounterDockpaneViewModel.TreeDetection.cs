@@ -19,7 +19,7 @@ namespace TreeCounterAddin
     // picking inputs/parameters and loading the resulting feature class onto the map.
     internal partial class TreeCounterDockpaneViewModel
     {
-        private static readonly Dictionary<string, (int Sigma, double ExgThreshold, double MinSmooth)> ProfileDefaults = new()
+        internal static readonly Dictionary<string, (int Sigma, double ExgThreshold, double MinSmooth)> ProfileDefaults = new()
         {
             ["Natural Forest"] = (75, 18, 10),
             ["Oil Palm Plantation"] = (20, 10, 30),
