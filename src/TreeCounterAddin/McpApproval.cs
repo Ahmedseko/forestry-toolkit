@@ -35,15 +35,17 @@ namespace TreeCounterAddin
         {
             var item = new Item { Id = Interlocked.Increment(ref _next), Title = title, Detail = detail, Reason = reason, Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously) };
             var disp = Application.Current.Dispatcher;
+            var run = McpActivity.Current.Value;
             await disp.InvokeAsync(() =>
             {
+                if (run != null) run.Waiting = true;
                 Pending.Add(item);
                 try { FrameworkApplication.DockPaneManager.Find(McpPanelViewModel.DockPaneId)?.Activate(); } catch { /* panel is optional */ }
             });
             McpPolicy.Audit(title, "approval", false, detail, "waiting for the user");
             var done = await Task.WhenAny(item.Tcs.Task, Task.Delay(Timeout));
             bool ok = done == item.Tcs.Task && item.Tcs.Task.Result;
-            await disp.InvokeAsync(() => Pending.Remove(item));
+            await disp.InvokeAsync(() => { Pending.Remove(item); if (run != null) run.Waiting = false; });
             McpPolicy.Audit(title, "approval", ok, detail, ok ? "approved by user" : done == item.Tcs.Task ? "rejected by user" : "no answer, timed out");
             return ok;
         }

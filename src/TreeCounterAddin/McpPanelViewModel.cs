@@ -14,16 +14,17 @@ namespace TreeCounterAddin
         public const string DockPaneId = "TreeCounterAddin_McpPanel";
 
         public ObservableCollection<McpApproval.Item> Pending => McpApproval.Pending;
+        public ObservableCollection<McpActivity.Run> Running => McpActivity.Running;
         public ObservableCollection<string> Log { get; } = new();
         private string _status = "";
         public string Status { get => _status; set => SetProperty(ref _status, value); }
 
-        private readonly DispatcherTimer _timer;
+        private readonly DispatcherTimer _timer; private int _n;
 
         public McpPanelViewModel()
         {
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            _timer.Tick += (_, _) => Refresh();
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _timer.Tick += (_, _) => { foreach (var r in Running.ToList()) r.Tick(); if (++_n % 2 == 0) Refresh(); };
             _timer.Start();
             Refresh();
         }
@@ -38,7 +39,7 @@ namespace TreeCounterAddin
                 string[] lines;
                 using (var fs = new FileStream(McpPolicy.AuditPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 using (var sr = new StreamReader(fs))
-                    lines = sr.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(40).Reverse().ToArray();
+                    lines = sr.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).TakeLast(15).Reverse().ToArray();
                 var shown = lines.Select(Format).ToList();
                 if (shown.SequenceEqual(Log)) return;
                 Log.Clear();

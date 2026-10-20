@@ -228,6 +228,16 @@ namespace TreeCounterAddin
 
         private static async Task<object> CallToolAsync(JsonElement p)
         {
+            var nm = p.GetProperty("name").GetString();
+            var run = McpActivity.Begin(nm, p.TryGetProperty("arguments", out var aa) ? aa.ToString() : "");
+            McpActivity.Current.Value = run;
+            var res = await CallToolCoreAsync(p);
+            McpActivity.End(run, res.GetType().GetProperty("isError")?.GetValue(res) is false);
+            return res;
+        }
+
+        private static async Task<object> CallToolCoreAsync(JsonElement p)
+        {
             var name = p.GetProperty("name").GetString();
             var args = p.TryGetProperty("arguments", out var a) ? a : default;
             try
