@@ -53,7 +53,7 @@ namespace TreeCounterAddin
         {
             "project_info", "map_list", "map_open", "map_extent", "map_zoom", "layer_info", "layer_visibility", "layer_add", "layer_remove",
             "layer_definition_query", "layer_select", "selection_clear", "layer_style", "layer_labels", "layer_features", "field_statistics",
-            "bookmark_list", "bookmark_add", "bookmark_apply", "layout_list", "layout_export", "project_save",
+            "bookmark_list", "bookmark_add", "bookmark_apply", "bookmark_remove", "layout_list", "layout_export", "project_save",
             "edit_attributes", "edit_add_features", "edit_delete_features",
         };
 
@@ -79,6 +79,7 @@ namespace TreeCounterAddin
                 case "field_statistics": return Audit(name, "read", a, await FieldStatsAsync(S(a, "layer"), S(a, "field"), S(a, "where")));
                 case "bookmark_list": return Audit(name, "read", a, await BookmarkListAsync());
                 case "bookmark_add": return Audit(name, "view", a, await BookmarkAddAsync(S(a, "name")));
+                case "bookmark_remove": return Audit(name, "project", a, await BookmarkRemoveAsync(S(a, "name")));
                 case "bookmark_apply": return Audit(name, "view", a, await BookmarkApplyAsync(S(a, "name")));
                 case "layout_list": return Audit(name, "read", a, await LayoutListAsync());
                 case "layout_export": return Audit(name, "project", a, await LayoutExportAsync(a));
@@ -347,6 +348,17 @@ namespace TreeCounterAddin
             if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("name is required");
             await QueuedTask.Run(() => { var mv = MapView.Active ?? throw new InvalidOperationException("No active map view."); mv.Map.AddBookmark(mv, name); });
             return J(new { ok = true, bookmark = name });
+        }
+
+        // a delete, so it needs the user's click in the Asisten MCP panel
+        private static async Task<string> BookmarkRemoveAsync(string name)
+        {
+            var mv = MapView.Active ?? throw new InvalidOperationException("No active map view.");
+            var bm = await QueuedTask.Run(() => mv.Map.GetBookmarks().FirstOrDefault(b => b.Name == name)) ?? throw new ArgumentException($"bookmark '{name}' not found.");
+            if (!await McpApproval.AskAsync("Hapus bookmark '" + name + "'", "peta: " + mv.Map.Name, "Menghapus bookmark."))
+                throw new InvalidOperationException("DENIED: removing a bookmark needs your approval in the Asisten MCP panel.");
+            await QueuedTask.Run(() => mv.Map.RemoveBookmark(bm));
+            return J(new { ok = true, removed = name });
         }
 
         private static async Task<string> BookmarkApplyAsync(string name)
