@@ -481,12 +481,13 @@ namespace TreeCounterAddin
 
         private static async Task<string> EditDeleteAsync(JsonElement a)
         {
-            if (!McpPolicy.Current.AllowDestructiveEdits)
-                throw new InvalidOperationException("DENIED: deleting features is disabled. Set AllowDestructiveEdits to true in " + McpPolicy.PolicyPath + " if you really want this.");
             var fl = await WritableLayerAsync(S(a, "layer"));
             var where = S(a, "where"); if (string.IsNullOrWhiteSpace(where)) throw new ArgumentException("where is required");
             var oids = await OidsAsync(fl, where);
             if (oids.Count > McpPolicy.Current.MaxEditedFeatures) throw new InvalidOperationException("too many features match");
+            if (B(a, "apply") && !McpPolicy.Current.AllowDestructiveEdits
+                && !await McpApproval.AskAsync("Hapus " + oids.Count + " fitur dari " + fl.Name, "where: " + where, "Menghapus fitur tidak bisa dibatalkan dari MCP."))
+                throw new InvalidOperationException("DENIED: deleting features needs your approval in the Asisten MCP panel (or AllowDestructiveEdits in " + McpPolicy.PolicyPath + ").");
             if (!B(a, "apply")) return J(new { dry_run = true, layer = fl.Name, would_delete = oids.Count, note = "pass apply:true to execute" });
             string err = null; bool ok = false;
             await QueuedTask.Run(async () => { var op = new EditOperation { Name = "MCP: delete features" }; op.Delete(fl, oids); ok = await op.ExecuteAsync(); err = op.ErrorMessage; });

@@ -29,6 +29,7 @@
       <groups>
         <group id="TreeCounterAddin_Group" caption="Analysis" appearsOnAddInTab="false" keytip="G1">
           <button refID="TreeCounterAddin_ShowDockpaneButton" size="large" />
+          <button refID="TreeCounterAddin_McpPanelButton" size="middle" />
           <button refID="TreeCounterAddin_DetectShortcutButton" size="middle" />
           <button refID="TreeCounterAddin_CancelShortcutButton" size="middle" />
           <tool refID="TreeCounterAddin_PhotoPopupTool" size="middle" />
@@ -52,6 +53,19 @@
                 keytip="B1">
           <tooltip heading="Forestry Toolkit">
             Open the tree detection, counting &amp; fishnet panel
+            <disabledText />
+          </tooltip>
+        </button>
+
+        <button id="TreeCounterAddin_McpPanelButton"
+                caption="Asisten MCP"
+                className="McpPanelShowButton"
+                loadOnClick="true"
+                smallImage="Images\Tree16.png"
+                largeImage="Images\Tree32.png"
+                keytip="B9">
+          <tooltip heading="Asisten MCP">
+            Persetujuan aksi Claude dan riwayat aktivitas MCP
             <disabledText />
           </tooltip>
         </button>
@@ -153,6 +167,13 @@
                   dock="group"
                   dockWith="esri_core_projectDockPane">
           <content className="TreeCounterDockpaneView" />
+        </dockPane>
+        <dockPane id="TreeCounterAddin_McpPanel"
+                  caption="Asisten MCP"
+                  className="McpPanelViewModel"
+                  dock="group"
+                  dockWith="esri_core_projectDockPane">
+          <content className="McpPanelView" />
         </dockPane>
       </dockPanes>
 

@@ -164,7 +164,8 @@ namespace TreeCounterAddin
             return new Decision("in-place", true, "target is inside allowed folders", new(), tgts);
         }
 
-        private static Decision Deny(string tier, string reason) => new(tier, false, reason, new(), new());
+        private static Decision Deny(string tier, string reason) =>
+            McpApproval.Granted.Value && McpApproval.Approvable(tier) ? new(tier, true, "approved by the user in the panel", new(), new()) : new(tier, false, reason, new(), new());
 
         // ---------------- ribbon ----------------
         public Decision RibbonDecision(string id, McpCatalog.RibbonCmd c)

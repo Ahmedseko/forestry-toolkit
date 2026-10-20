@@ -34,6 +34,12 @@ namespace TreeCounterAddin
             var canon = McpPolicy.Canonical(tool);
             if (Project.Current == null) throw new InvalidOperationException("No open ArcGIS Pro project.");
             var dec = await McpPolicy.Current.DecideAsync(canon, list);
+            if (!dec.Allowed && !dry && McpApproval.Approvable(dec.Tier)
+                && await McpApproval.AskAsync("Jalankan " + canon, string.Join(" | ", list), dec.Reason))
+            {
+                McpApproval.Granted.Value = true;
+                try { dec = await McpPolicy.Current.DecideAsync(canon, list); } finally { McpApproval.Granted.Value = false; }
+            }
             if (!dec.Allowed)
             {
                 McpPolicy.Audit(canon, dec.Tier, false, string.Join(" | ", list), dec.Reason);

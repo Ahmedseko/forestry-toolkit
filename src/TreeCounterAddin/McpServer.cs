@@ -43,6 +43,8 @@ namespace TreeCounterAddin
         private static byte[] _tokenBytes;
         private static readonly SemaphoreSlim Busy = new(1, 1);
 
+        public static bool IsRunning => _listener?.IsListening == true;
+
         public static void Start()
         {
             try
