@@ -45,7 +45,6 @@ namespace TreeCounterAddin
             ["resume"] = ("Resume MCP", "Lanjutkan MCP"),
             ["paused_banner"] = ("MCP is PAUSED - every call is rejected until you resume.", "MCP DIJEDA - semua panggilan ditolak sampai Anda melanjutkan."),
             ["follow"] = ("Follow the work on the map", "Ikuti proses di peta"),
-            ["lang_switch"] = ("Bahasa Indonesia", "English"),
             ["history"] = ("Recent activity (15)", "Riwayat terbaru (15)"),
             ["rules"] = ("Safety rules", "Aturan keamanan"),
             ["rules_body"] = ("Writes and in-place changes only inside the folders below. Never overwrites. Deleting and anything risky asks you first.", "Tulis dan ubah hanya di dalam folder di bawah. Tidak pernah menimpa. Hapus dan hal berisiko selalu bertanya dulu."),
@@ -58,6 +57,7 @@ namespace TreeCounterAddin
         public string this[string key] => Tx.TryGetValue(key, out var t) ? McpText.T(t.En, t.Id) : key;
 
         public bool Follow { get => McpText.Follow; set { McpText.Follow = value; NotifyPropertyChanged(nameof(Follow)); } }
+        public string LangLabel => McpText.Indonesian ? "EN | [ID]" : "[EN] | ID";
         public bool IsPaused => McpServer.Paused;
         public string PauseLabel => this[McpServer.Paused ? "resume" : "pause"];
 
@@ -88,7 +88,7 @@ namespace TreeCounterAddin
         public void SwitchLanguage()
         {
             McpText.Indonesian = !McpText.Indonesian;
-            NotifyPropertyChanged("Item[]"); NotifyPropertyChanged(nameof(PauseLabel));
+            NotifyPropertyChanged("Item[]"); NotifyPropertyChanged(nameof(PauseLabel)); NotifyPropertyChanged(nameof(LangLabel));
             _log = null; Refresh(); _ = LoadRulesAsync(); UpdateNowUsing();
         }
 

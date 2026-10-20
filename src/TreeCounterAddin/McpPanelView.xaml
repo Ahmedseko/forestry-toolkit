@@ -7,7 +7,7 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="10">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Padding="8,2" Content="{Binding [lang_switch]}" Click="Lang_Click"/>
+        <Button DockPanel.Dock="Right" Padding="8,2" Content="{Binding LangLabel}" ToolTip="Language / Bahasa" Click="Lang_Click"/>
         <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding [title]}" VerticalAlignment="Center"/>
       </DockPanel>
       <TextBlock Margin="0,2,0,0" Text="{Binding Status}" Opacity="0.7" TextWrapping="Wrap"/>
