@@ -67,20 +67,64 @@ namespace TreeCounterAddin
         public static string Policy(JsonElement args)
         {
             var p = McpPolicy.Current;
-            string q = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("search", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
-            bool Match(string x) => q == null || x.Contains(q, StringComparison.OrdinalIgnoreCase);
+            var cat = McpCatalog.Gp();
+            var tiers = cat?.Tools.Values.GroupBy(t => t.Tier).ToDictionary(g => g.Key, g => g.Count());
             return JsonSerializer.Serialize(new
             {
                 policy_file = McpPolicy.PolicyPath,
                 audit_log = McpPolicy.AuditPath,
-                allowed_folders = new[] { Project.Current?.DefaultGeodatabasePath, Project.Current?.HomeFolderPath, "%LOCALAPPDATA%\\LandTreeAnalyzer" }.Concat(p.ExtraAllowedRoots).Where(x => !string.IsNullOrEmpty(x)),
+                allowed_folders = new[] { Project.Current?.DefaultGeodatabasePath, Project.Current?.HomeFolderPath, "%LOCALAPPDATA%/LandTreeAnalyzer" }.Concat(p.ExtraAllowedRoots).Where(x => !string.IsNullOrEmpty(x)),
                 overwrite_allowed = p.AllowOverwrite,
-                read = p.Read.Keys.Where(Match).OrderBy(x => x),
-                write_outputs_must_be_new_and_inside_allowed_folders = p.Write.Where(k => Match(k.Key)).OrderBy(k => k.Key).Select(k => k.Key + " (output arg " + string.Join(",", k.Value) + ")"),
-                in_place_target_must_be_inside_allowed_folders = p.InPlace.Where(k => Match(k.Key)).OrderBy(k => k.Key).Select(k => k.Key + " (target arg " + string.Join(",", k.Value) + ")"),
-                dangerous_never_run = p.Dangerous.Where(Match).OrderBy(x => x),
-                note = "A tool not listed here is treated as dangerous. Edit the policy file to add one; changes apply on the next call."
+                destructive_edits_allowed = p.AllowDestructiveEdits,
+                max_edited_features = p.MaxEditedFeatures,
+                catalog = cat == null ? "not ready (being built in the background, a few minutes)" : (object)new { pro_version = cat.Pro_version, tools = cat.Tools.Count, by_tier = tiers },
+                tiers = new
+                {
+                    read = "runs freely",
+                    write = "creates NEW datasets inside the project (never overwrites)",
+                    inplace = "modifies an existing dataset that already lives inside the project folders",
+                    review = "creates data at an unstated location: denied until you allow it in the policy file",
+                    dangerous = "delete / disable / publish / administer: never runs"
+                },
+                user_overrides = new { read = p.Read.Keys, write = p.Write.Keys, in_place = p.InPlace.Keys, dangerous = p.Dangerous },
+                ribbon = new { allowed_sources = p.RibbonAllowSources, allow = p.RibbonAllow, deny = p.RibbonDeny },
+                note = "Edit the policy file to change any of this; changes apply on the next call."
             });
         }
+
+        public static string Search(JsonElement args)
+        {
+            var cat = McpCatalog.Gp();
+            if (cat == null) return JsonSerializer.Serialize(new { ready = false, note = "geoprocessing catalog is being built in the background (a few minutes); retry shortly" });
+            string q = Str(args, "query"), box = Str(args, "toolbox"), tier = Str(args, "tier");
+            int limit = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("limit", out var l) && l.ValueKind == JsonValueKind.Number ? Math.Clamp(l.GetInt32(), 1, 100) : 25;
+            var words = (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var hits = cat.Tools.Where(kv =>
+                (box == null || kv.Key.StartsWith(box + ".", StringComparison.OrdinalIgnoreCase)) &&
+                (tier == null || kv.Value.Tier.Equals(tier, StringComparison.OrdinalIgnoreCase)) &&
+                words.All(w => kv.Key.Contains(w, StringComparison.OrdinalIgnoreCase) || (kv.Value.Usage ?? "").Contains(w, StringComparison.OrdinalIgnoreCase) ||
+                               kv.Value.Params.Any(pp => (pp.N ?? "").Contains(w, StringComparison.OrdinalIgnoreCase))))
+                .OrderBy(kv => kv.Key.Length).Take(limit)
+                .Select(kv => new { tool = kv.Key, tier = kv.Value.Tier, usage = kv.Value.Usage }).ToList();
+            return JsonSerializer.Serialize(new { matches = hits.Count, limit, results = hits });
+        }
+
+        public static string Info(JsonElement args)
+        {
+            var cat = McpCatalog.Gp();
+            if (cat == null) return JsonSerializer.Serialize(new { ready = false, note = "catalog is being built; retry shortly" });
+            var tool = McpPolicy.Canonical(Str(args, "tool") ?? throw new ArgumentException("tool is required"));
+            if (!cat.Tools.TryGetValue(tool, out var e))
+                return JsonSerializer.Serialize(new { found = false, tool, hint = "use gp_search to find the exact name" });
+            return JsonSerializer.Serialize(new
+            {
+                tool, tier = e.Tier, reason = e.Reason, runs_from_mcp = e.Tier is "read" or "write" or "inplace",
+                output_parameter_indexes = e.Outputs, target_parameter_indexes = e.Targets, executes_code = e.Code, usage = e.Usage,
+                parameters = e.Params.Select(x => new { index = x.I, name = x.N, direction = x.Dir, required = x.Type, data_types = x.Dt })
+            });
+        }
+
+        private static string Str(JsonElement a, string k) =>
+            a.ValueKind == JsonValueKind.Object && a.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     }
 }

@@ -26,7 +26,7 @@ DANGER_NAME = re.compile(r"^(Delete|Truncate|Remove|Drop|Compact|Rename|Publish|
                          r"Disable|Enable|Uninstall|Install|Purge|Reset|Clear|Replace|Detach|Attach|Rebuild|Reconcile|Post|Switch|Import|"
                          r"Export(Topology|Mosaic)|Create(Replica|Version|DatabaseUser|Role|EnterpriseGeodatabase|Database(Sequence|Connection))|"
                          r"Alter(Version|Domain|Replica)|Change(Privileges|Version)|Grant|Revoke|Migrate|Synchronize|Unregister)", re.I)
-DANGER_EXACT = {"Append_management", "Integrate_management", "Dissolve_management" if False else "", "CopyRasterCatalogItems_management"}
+DANGER_EXACT = {"Integrate_management", "CopyRasterCatalogItems_management"}
 # derived layer outputs that are NOT data changes (selection / layer display)
 LAYER_ONLY = re.compile(r"^(SelectLayerBy|ApplySymbology|MakeFeatureLayer|MakeTableView|MakeRasterLayer|MakeXY|MakeQuery|MakeMosaicLayer|"
                         r"MakeImageServer|SaveToLayerFile|Make3DFeature|GetCount|GetCellValue|GetRasterProperties|CalculateStatistics|"
@@ -75,6 +75,13 @@ def classify(t):
     if derived_inplace and not LAYER_ONLY.match(name):
         targets = sorted({d for p in derived_inplace for d in p["deps"][:1]})
         return {"tier": "inplace", "reason": "modifies its input dataset", "outputs": [], "targets": targets, "params": params}
+    WS = {"out_path", "out_folder_path", "out_dataset_path", "out_workspace", "workspace", "out_gdb", "out_location", "out_folder"}
+    NM = {"out_name", "out_dataset_name", "out_feature_class_name", "out_table_name", "out_raster_name", "out_fc_name", "out_gdb_name"}
+    ws_i = [p["i"] for p in params if p["dir"] == "Input" and p["n"] in WS]
+    nm_i = [p["i"] for p in params if p["dir"] == "Input" and p["n"] in NM]
+    if derived_data and ws_i and nm_i and not LAYER_ONLY.match(name):
+        return {"tier": "write", "reason": "creates a new dataset at <workspace>/<name>", "outputs": [], "targets": [], "join": [ws_i[0], nm_i[0]],
+                "params": params}
     if derived_data and not LAYER_ONLY.match(name):
         return {"tier": "review", "reason": "creates data at a location the parameters do not make explicit (derived output)", "outputs": [], "targets": [], "params": params}
     return {"tier": "read", "reason": "no dataset is written or modified" + (" (in-memory layer output)" if layer_outs else ""), "outputs": [], "targets": [], "params": params}
