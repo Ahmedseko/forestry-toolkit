@@ -40,7 +40,7 @@ namespace TreeCounterAddin
                 if (s.StartsWith("'") && s.IndexOf('\'', 1) is var q and > 0) s = s[1..q];     // "'path with spaces' #"
                 else if (s.EndsWith(" #")) s = s[..^2];
                 string Norm(string p) => (p ?? "").Trim().TrimEnd('\\', '/').Replace('/', '\\');
-                var layer = await QueuedTask.Run(() => mv.Map.GetLayersAsFlattenedList().FirstOrDefault(l =>
+                var layer = await QueuedTask.Run(() => McpLayers.Resolve(mv.Map, s).Layer ?? mv.Map.GetLayersAsFlattenedList().FirstOrDefault(l =>
                     (l is FeatureLayer or RasterLayer) && (string.Equals(l.Name, s, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(Norm(l switch { RasterLayer r => r.GetPath()?.LocalPath, FeatureLayer f => f.GetPath()?.LocalPath, _ => null }), Norm(s), StringComparison.OrdinalIgnoreCase))));
                 if (layer == null) return false;

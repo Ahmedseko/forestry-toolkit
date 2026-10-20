@@ -1,5 +1,7 @@
 using ArcGIS.Desktop.Core;
 using ArcGIS.Desktop.Core.Geoprocessing;
+using ArcGIS.Desktop.Framework.Threading.Tasks;
+using ArcGIS.Desktop.Mapping;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -33,6 +35,7 @@ namespace TreeCounterAddin
 
             var canon = McpPolicy.Canonical(tool);
             if (Project.Current == null) throw new InvalidOperationException("No open ArcGIS Pro project.");
+            var resolved = await ResolveLayerArgsAsync(canon, list);
             var dec = await McpPolicy.Current.DecideAsync(canon, list);
             if (!dec.Allowed && !dry && McpApproval.Approvable(dec.Tier, dec.Reason)
                 && await McpApproval.AskAsync(McpText.T("Run ", "Jalankan ") + canon, string.Join(" | ", list), dec.Reason))
@@ -73,9 +76,30 @@ namespace TreeCounterAddin
                 }
                 McpPolicy.Audit(canon, dec.Tier, true, string.Join(" | ", list), "ok " + res.ReturnValue, sw.ElapsedMilliseconds);
                 if (addToMap && dec.Outputs.Count > 0) await McpFollow.ZoomToAsync(System.IO.Path.GetFileName(dec.Outputs[0].TrimEnd(System.IO.Path.DirectorySeparatorChar)));
-                return JsonSerializer.Serialize(new { ok = true, tool = canon, tier = dec.Tier, outputs = dec.Outputs, modified = dec.Targets, return_value = res.ReturnValue, seconds = Math.Round(sw.Elapsed.TotalSeconds, 1), messages = msgs.TakeLast(8) });
+                return JsonSerializer.Serialize(new { ok = true, tool = canon, tier = dec.Tier, resolved_layers = resolved.Count == 0 ? null : resolved, outputs = dec.Outputs, modified = dec.Targets, return_value = res.ReturnValue, seconds = Math.Round(sw.Elapsed.TotalSeconds, 1), messages = msgs.TakeLast(8) });
             }
             finally { OneAtATime.Release(); }
+        }
+
+        // layer/raster inputs may be a part of the name or "@selected"; replaced by the exact layer name before the policy check
+        private static async Task<Dictionary<string, string>> ResolveLayerArgsAsync(string canon, List<string> list)
+        {
+            var map = new Dictionary<string, string>();
+            if (MapView.Active == null || !McpCatalog.Gp().Tools.TryGetValue(canon, out var t)) return map;
+            string[] kinds = { "Feature Layer", "Raster Layer", "Table View", "Layer", "Mosaic Layer", "Feature Class", "Raster Dataset", "Table", "Dataset" };
+            foreach (var p in t.Params)
+            {
+                if (p.Dir != "Input" || p.I >= list.Count || !p.Dt.Any(d => kinds.Contains(d))) continue;
+                var v = list[p.I];
+                if (string.IsNullOrWhiteSpace(v) || v.IndexOfAny(new[] { (char)92, '/', ';' }) >= 0 || v.StartsWith("'")) continue;
+                var (layer, cands) = await QueuedTask.Run(() => McpLayers.Resolve(MapView.Active.Map, v));
+                if (layer != null && layer.Name != v) { map[v] = layer.Name; list[p.I] = layer.Name; }
+                else if (layer == null && cands.Count > 1)
+                    throw new ArgumentException($"'{v}' matches several layers - use a longer part of the name or @selected: {string.Join(" | ", cands)}");
+                else if (layer == null && v.StartsWith("@"))
+                    throw new ArgumentException("no layer is selected in the Contents pane.");
+            }
+            return map;
         }
 
         public static string Policy(JsonElement args)

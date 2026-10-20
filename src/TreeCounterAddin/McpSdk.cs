@@ -36,8 +36,10 @@ namespace TreeCounterAddin
         private static Layer FindLayer(Map map, string name)
         {
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("layer is required");
-            return map.GetLayersAsFlattenedList().FirstOrDefault(l => l.Name == name)
-                   ?? throw new ArgumentException($"layer '{name}' not found in the active map (see list_layers).");
+            var (layer, cands) = McpLayers.Resolve(map, name);
+            if (layer != null) return layer;
+            if (cands.Count > 1) throw new ArgumentException($"'{name}' matches several layers - use a longer part of the name or @selected: {string.Join(" | ", cands)}");
+            throw new ArgumentException(name.StartsWith("@") ? "no layer is selected in the Contents pane." : $"layer '{name}' not found in the active map (see list_layers).");
         }
 
         private static FeatureLayer FindFeatureLayer(Map map, string name) =>

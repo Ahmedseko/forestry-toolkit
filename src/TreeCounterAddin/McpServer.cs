@@ -376,9 +376,9 @@ namespace TreeCounterAddin
             var (raster, exclude) = await QueuedTask.Run(() =>
             {
                 var layers = map.GetLayersAsFlattenedList();
-                return (layers.OfType<RasterLayer>().FirstOrDefault(l => l.Name == rasterName)?.GetPath()?.LocalPath,
+                return ((McpLayers.Resolve(map, rasterName).Layer as RasterLayer)?.GetPath()?.LocalPath,
                         excludeName == null ? null
-                            : layers.OfType<FeatureLayer>().FirstOrDefault(l => l.Name == excludeName)?.GetPath()?.LocalPath);
+                            : (McpLayers.Resolve(map, excludeName).Layer as FeatureLayer)?.GetPath()?.LocalPath);
             });
             if (raster == null)
                 throw new ArgumentException($"Raster layer '{rasterName}' not found in the active map - call list_layers.");
