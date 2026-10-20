@@ -355,7 +355,7 @@ namespace TreeCounterAddin
         {
             var mv = MapView.Active ?? throw new InvalidOperationException("No active map view.");
             var bm = await QueuedTask.Run(() => mv.Map.GetBookmarks().FirstOrDefault(b => b.Name == name)) ?? throw new ArgumentException($"bookmark '{name}' not found.");
-            if (!await McpApproval.AskAsync("Hapus bookmark '" + name + "'", "peta: " + mv.Map.Name, "Menghapus bookmark."))
+            if (!await McpApproval.AskAsync(McpText.T("Delete bookmark '" + name + "'", "Hapus bookmark '" + name + "'"), McpText.T("map: ", "peta: ") + mv.Map.Name, McpText.T("Deletes a bookmark.", "Menghapus bookmark.")))
                 throw new InvalidOperationException("DENIED: removing a bookmark needs your approval in the Asisten MCP panel.");
             await QueuedTask.Run(() => mv.Map.RemoveBookmark(bm));
             return J(new { ok = true, removed = name });
@@ -498,7 +498,7 @@ namespace TreeCounterAddin
             var oids = await OidsAsync(fl, where);
             if (oids.Count > McpPolicy.Current.MaxEditedFeatures) throw new InvalidOperationException("too many features match");
             if (B(a, "apply") && !McpPolicy.Current.AllowDestructiveEdits
-                && !await McpApproval.AskAsync("Hapus " + oids.Count + " fitur dari " + fl.Name, "where: " + where, "Menghapus fitur tidak bisa dibatalkan dari MCP."))
+                && !await McpApproval.AskAsync(McpText.T("Delete " + oids.Count + " feature(s) from " + fl.Name, "Hapus " + oids.Count + " fitur dari " + fl.Name), "where: " + where, McpText.T("Deleting features cannot be undone from MCP.", "Menghapus fitur tidak bisa dibatalkan dari MCP.")))
                 throw new InvalidOperationException("DENIED: deleting features needs your approval in the Asisten MCP panel (or AllowDestructiveEdits in " + McpPolicy.PolicyPath + ").");
             if (!B(a, "apply")) return J(new { dry_run = true, layer = fl.Name, would_delete = oids.Count, note = "pass apply:true to execute" });
             string err = null; bool ok = false;

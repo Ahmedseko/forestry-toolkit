@@ -94,8 +94,8 @@ namespace TreeCounterAddin
             c.Commands.TryGetValue(id, out var cmd);
             var dec = McpPolicy.Current.RibbonDecision(id, cmd);
             bool dryRun = args.TryGetProperty("dry_run", out var dr) && dr.ValueKind == JsonValueKind.True;
-            if (!dec.Allowed && !dryRun && McpApproval.Approvable(dec.Tier)
-                && await McpApproval.AskAsync("Jalankan menu ribbon: " + (cmd?.Caption ?? id), id + (cmd?.Tab != null ? "  (tab " + cmd.Tab + ")" : ""), dec.Reason))
+            if (!dec.Allowed && !dryRun && McpApproval.Approvable(dec.Tier, dec.Reason)
+                && await McpApproval.AskAsync(McpText.T("Run ribbon command: ", "Jalankan menu ribbon: ") + (cmd?.Caption ?? id), id + (cmd?.Tab != null ? "  (tab " + cmd.Tab + ")" : ""), dec.Reason))
             {
                 McpApproval.Granted.Value = true;
                 try { dec = McpPolicy.Current.RibbonDecision(id, cmd); } finally { McpApproval.Granted.Value = false; }

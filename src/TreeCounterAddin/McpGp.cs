@@ -24,7 +24,7 @@ namespace TreeCounterAddin
                     list.Add(e.ValueKind switch
                     {
                         JsonValueKind.String => e.GetString(),
-                        JsonValueKind.Array => string.Join(";", e.EnumerateArray().Select(x => x.ToString())),
+                        JsonValueKind.Array => string.Join(";", e.EnumerateArray().Select(x => { var v = x.ToString(); return v.Contains(' ') && !v.StartsWith("'") ? "'" + v + "'" : v; })),   // multivalue paths with spaces must be quoted
                         JsonValueKind.Null => "",
                         _ => e.ToString(),
                     });
@@ -34,8 +34,8 @@ namespace TreeCounterAddin
             var canon = McpPolicy.Canonical(tool);
             if (Project.Current == null) throw new InvalidOperationException("No open ArcGIS Pro project.");
             var dec = await McpPolicy.Current.DecideAsync(canon, list);
-            if (!dec.Allowed && !dry && McpApproval.Approvable(dec.Tier)
-                && await McpApproval.AskAsync("Jalankan " + canon, string.Join(" | ", list), dec.Reason))
+            if (!dec.Allowed && !dry && McpApproval.Approvable(dec.Tier, dec.Reason)
+                && await McpApproval.AskAsync(McpText.T("Run ", "Jalankan ") + canon, string.Join(" | ", list), dec.Reason))
             {
                 McpApproval.Granted.Value = true;
                 try { dec = await McpPolicy.Current.DecideAsync(canon, list); } finally { McpApproval.Granted.Value = false; }
@@ -57,7 +57,14 @@ namespace TreeCounterAddin
             {
                 var flags = GPExecuteToolFlags.RefreshProjectItems | (addToMap && dec.Outputs.Count > 0 ? GPExecuteToolFlags.AddOutputsToMap : GPExecuteToolFlags.None);
                 var env = Geoprocessing.MakeEnvironmentArray(overwriteoutput: false);
-                var res = await Geoprocessing.ExecuteToolAsync(canon, Geoprocessing.MakeValueArray(list.Cast<object>().ToArray()), env, null, null, flags);
+                var cps = new CancellationTokenSource();
+                McpActivity.Current.Value?.SetCancel(() => cps.Cancel());
+                var res = await Geoprocessing.ExecuteToolAsync(canon, Geoprocessing.MakeValueArray(list.Cast<object>().ToArray()), env, cps.Token, null, flags);
+                if (cps.IsCancellationRequested)
+                {
+                    McpPolicy.Audit(canon, dec.Tier, true, string.Join(" | ", list), "FAILED: stopped by the user", sw.ElapsedMilliseconds);
+                    throw new InvalidOperationException("Stopped by the user in the Asisten MCP panel.");
+                }
                 var msgs = res.Messages.Select(m => m.Text).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
                 if (res.IsFailed)
                 {
@@ -65,6 +72,7 @@ namespace TreeCounterAddin
                     throw new InvalidOperationException("Geoprocessing failed (" + res.ErrorCode + "): " + string.Join(" / ", msgs.TakeLast(6)));
                 }
                 McpPolicy.Audit(canon, dec.Tier, true, string.Join(" | ", list), "ok " + res.ReturnValue, sw.ElapsedMilliseconds);
+                if (addToMap && dec.Outputs.Count > 0) await McpFollow.ZoomToAsync(System.IO.Path.GetFileName(dec.Outputs[0].TrimEnd(System.IO.Path.DirectorySeparatorChar)));
                 return JsonSerializer.Serialize(new { ok = true, tool = canon, tier = dec.Tier, outputs = dec.Outputs, modified = dec.Targets, return_value = res.ReturnValue, seconds = Math.Round(sw.Elapsed.TotalSeconds, 1), messages = msgs.TakeLast(8) });
             }
             finally { OneAtATime.Release(); }

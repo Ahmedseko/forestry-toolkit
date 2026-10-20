@@ -44,6 +44,8 @@ namespace TreeCounterAddin
         private static readonly SemaphoreSlim Busy = new(1, 1);
 
         public static bool IsRunning => _listener?.IsListening == true;
+        public static volatile bool Paused;
+        public static DateTime StartedAt = DateTime.Now;
 
         public static void Start()
         {
@@ -61,6 +63,7 @@ namespace TreeCounterAddin
                 _listener = new HttpListener();
                 _listener.Prefixes.Add($"http://127.0.0.1:{Port}/mcp/");
                 _listener.Start();
+                StartedAt = DateTime.Now;
                 _ = Task.Run(AcceptLoopAsync);
             }
             catch (Exception ex)
@@ -229,8 +232,22 @@ namespace TreeCounterAddin
         private static async Task<object> CallToolAsync(JsonElement p)
         {
             var nm = p.GetProperty("name").GetString();
-            var run = McpActivity.Begin(nm, p.TryGetProperty("arguments", out var aa) ? aa.ToString() : "");
+            if (Paused)
+                return new { content = new[] { new { type = "text", text = "MCP is paused by the user (Asisten MCP panel). Ask them to press Resume." } }, isError = true };
+            var targs = p.TryGetProperty("arguments", out var aa) ? aa : default;
+            var disp = nm;
+            try
+            {
+                if (targs.ValueKind == JsonValueKind.Object)
+                {
+                    if (nm == "run_geoprocessing" && targs.TryGetProperty("tool", out var tt)) disp = tt.GetString();
+                    else if (nm == "ribbon_run" && targs.TryGetProperty("id", out var ri)) disp = "ribbon: " + ri.GetString();
+                }
+            }
+            catch { }
+            var run = McpActivity.Begin(nm, disp, targs.ValueKind == JsonValueKind.Object ? targs.ToString() : "");
             McpActivity.Current.Value = run;
+            _ = McpFollow.OnStartAsync(nm, targs);
             var res = await CallToolCoreAsync(p);
             McpActivity.End(run, res.GetType().GetProperty("isError")?.GetValue(res) is false);
             return res;

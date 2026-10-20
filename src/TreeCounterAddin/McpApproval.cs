@@ -28,8 +28,11 @@ namespace TreeCounterAddin
         // set while an approved call is being re-checked: Deny() in McpPolicy lets approvable tiers through once
         public static readonly AsyncLocal<bool> Granted = new();
 
-        public static bool Approvable(string tier) =>
-            tier is "dangerous" or "review" or "write" or "in-place" or "ribbon-review" or "ribbon-dangerous";
+        // approval cannot fix a malformed call or an existing output (overwrite stays off), so those never ask
+        public static bool Approvable(string tier, string reason = null) =>
+            tier is "dangerous" or "review" or "write" or "in-place" or "ribbon-review" or "ribbon-dangerous"
+            && !(reason != null && (reason.Contains("already exists") || reason.Contains("must not contain") || reason.Contains("is missing")
+                                    || reason.Contains("needs both") || reason.Contains("plain name") || reason.Contains("no explicit output")));
 
         public static async Task<bool> AskAsync(string title, string detail, string reason)
         {
