@@ -3,10 +3,9 @@
 <div align="center">
 
 [![Stars](https://img.shields.io/github/stars/Ahmedseko/forestry-toolkit?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/stargazers)
-[![License](https://img.shields.io/github/license/Ahmedseko/forestry-toolkit?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/Ahmedseko/forestry-toolkit?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/commits/main)
 [![Release](https://img.shields.io/github/v/release/Ahmedseko/forestry-toolkit?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/releases/latest)
-[![Top language](https://img.shields.io/github/languages/top/Ahmedseko/forestry-toolkit?style=flat-square)](.)
 
 [![ArcGIS Pro 3.x](https://img.shields.io/badge/ArcGIS_Pro-3.x-1a1a1a?style=flat-square)](#build--deploy)
 [![Download .esriAddinX](https://img.shields.io/badge/%E2%AC%87_Download-ForestryToolkit.esriAddinX-0078D4?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/releases/latest)
@@ -21,10 +20,28 @@ palm detection, fishnet grids, field-data import (Excel, geotagged photos,
 photo OCR), NASA FIRMS fire hotspots, sliver/biomass/slope/riparian
 analysis, a cruising summary report, GPX export, and a photo popup tool.
 
-Tree/oil palm detection is a port of the QGIS plugin
-`qgis_plugin/tree_counter` (LandTree Analyzer). It's still being tuned for
-accuracy — see [Known limitations](#known-limitations) before trusting a
-count from it.
+Tree/oil palm detection is a port of the author's own QGIS plugin,
+LandTree Analyzer. It's still being tuned for accuracy — see
+[Known limitations](#known-limitations) before trusting a count from it.
+
+![Land Clearing Detection result: cleared ground outlined in yellow over a drone orthophoto of tropical forest](docs/images/land-clearing-result.png)
+
+## Install
+
+**Requirements:** Windows and a licensed copy of
+[ArcGIS Pro](https://www.esri.com/en-us/arcgis/products/arcgis-pro/overview) 3.x
+(the add-in uses Pro's own libraries and Python and does not include them).
+Spatial Analyst is needed only for Slope from DEM.
+
+1. Download `ForestryToolkit.esriAddinX` from the
+   [latest release](https://github.com/Ahmedseko/forestry-toolkit/releases/latest).
+2. Close ArcGIS Pro, double-click the file, and click **Install Add-In** in the
+   dialog (the add-in is unsigned, so this prompt is expected).
+3. Open ArcGIS Pro and look for the **Forestry Toolkit** ribbon tab.
+
+The Oil Palm detector and some MCP tools need extra Python packages; see
+[Python backend](#python-backend). To build from source instead, see
+[Build & deploy](#build--deploy).
 
 ## Demos
 
@@ -48,9 +65,6 @@ Screen captures from ArcGIS Pro, hosted as [release assets](https://github.com/A
 </td>
 </tr>
 </table>
-
-<!-- Screenshots: commented out until docs/images/*.png are filled in
-(none ready yet, 2026-08-18). See docs/images/README.md for filenames. -->
 
 ## Features
 
@@ -244,8 +258,9 @@ fine and looks like nothing's wrong. Restart ArcGIS Pro afterward and check
 the **Forestry Toolkit** ribbon tab.
 
 If the ribbon renders but nothing you click does anything, see
-[CLAUDE.md](CLAUDE.md) for the `.esriAddinX` zip layout gotcha and the
-`Config.daml` schema validation snippet.
+[CLAUDE.md](CLAUDE.md) (developer notes, also read by AI coding assistants) for
+the `.esriAddinX` zip layout gotcha and the `Config.daml` schema validation
+snippet.
 
 ## Python backend
 
@@ -282,14 +297,6 @@ report without checking against the orthophoto.
 **Land Clearing Detection** and **Road/Trail Extraction** have been checked
 against real human-digitized ground truth and tuned accordingly — see
 [docs/DEVLOG.md](docs/DEVLOG.md) for the numbers.
-
-## License
-
-[MIT](LICENSE) for the add-in code (C#/.NET UI, `PythonBackendService`,
-etc.), original to this repo. The detection algorithms in `backend/` are
-ported from the QGIS plugin LandTree Analyzer (see each module's docstring
-for which functions came from where) — check that plugin's own license
-before redistributing this project if that matters for your use case.
 
 ## MCP server (Claude Code / Claude Desktop -> ArcGIS Pro)
 
@@ -333,3 +340,27 @@ For scanned plans use the `scan_*` tools (backend: `backend/scan_cli.py` + `back
 Because neighbouring faces share vertices, polygons cannot overlap or leave gaps. Regression test with known geometry:
 `python -m scanvec.selftest` (synthetic drawing, measured IoU / boundary error in pixels).
 Measured on the 250521 survey: houses IoU 0.99 vs hand work, calibration RMS 0.05 ft from five parcel corners.
+
+## Contributing
+
+Bug reports and pull requests are welcome via
+[Issues](https://github.com/Ahmedseko/forestry-toolkit/issues). Useful context
+to include: ArcGIS Pro version, the feature you were using, and (for detection
+problems) the raster's pixel size. [docs/DEVLOG.md](docs/DEVLOG.md) records what
+has already been tried for accuracy tuning, so check it before re-attempting a
+parameter sweep.
+
+Detection quality is limited mainly by ground truth, not code: point-level
+tree-crown labels at ~5 cm/px, and digitized road/clearing polygons from other
+sites, are the most valuable contributions.
+
+## License
+
+The code in this repository is released under the [MIT License](LICENSE),
+© 2026 Ahmed Seko. That includes the Python detection code in `backend/`,
+which is ported from the author's own QGIS plugin, LandTree Analyzer.
+
+The MIT License does **not** cover everything bundled in the repo: the model
+weights, the Tesseract language data, and the data they were trained on have
+their own terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before
+redistributing or using this commercially.
