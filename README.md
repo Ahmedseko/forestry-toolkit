@@ -19,6 +19,9 @@ land clearing and road/trail extraction from drone orthophotos, tree and oil
 palm detection, fishnet grids, field-data import (Excel, geotagged photos,
 photo OCR), NASA FIRMS fire hotspots, sliver/biomass/slope/riparian
 analysis, a cruising summary report, GPX export, and a photo popup tool.
+It also runs a local [MCP server](#ai-assistant-mcp) so an AI assistant (Claude
+Code, Claude Desktop, or any MCP client) can drive ArcGIS Pro — 53 tools,
+behind a permission policy and an approval panel you control.
 
 Tree/oil palm detection is a port of the author's own QGIS plugin,
 LandTree Analyzer. It's still being tuned for accuracy — see
@@ -156,6 +159,93 @@ native popup only lists fields, not the photo. Click **Photo Popup** in the
 ribbon, then click a point that has a photo attachment. Press **Esc** or
 switch to the Explore tool to get normal left-click panning back.
 
+## AI assistant (MCP)
+
+The add-in starts an [MCP](https://modelcontextprotocol.io) server inside ArcGIS Pro at
+startup (`McpServer.cs`, `http://127.0.0.1:8765/mcp/`, localhost only), so Claude Code,
+Claude Desktop or any MCP client can look at your project, run tools and make edits while
+you watch. Open the **Asisten MCP** panel from the ribbon (English by default, EN | ID
+switch in the panel). It shows:
+
+- the tool currently running, with progress and a learned time estimate;
+- **approval prompts** for risky actions (deleting data, overwriting) — nothing destructive
+  runs until you click Allow;
+- a **Stop** button, a **Pause MCP** switch (every call is rejected while paused), and an
+  option to make the map follow the work;
+- a history of calls, usage stats, and a copy-address button for connecting a client.
+
+Auth is a bearer token generated on first run, kept in
+`%LOCALAPPDATA%\LandTreeAnalyzer\mcp-token.txt`:
+
+```powershell
+claude mcp add --transport http arcgis http://127.0.0.1:8765/mcp/ --header "Authorization: Bearer $(Get-Content $env:LOCALAPPDATA\LandTreeAnalyzer\mcp-token.txt)"
+```
+
+### What it can do (53 tools)
+
+| Area | Tools |
+|---|---|
+| Forestry analysis | `detect_trees`, `detect_land_clearing`, `extract_roads` (same defaults as the Analyze tab, no AI validation) |
+| Project and map | `project_info`, `map_list`, `map_open`, `map_extent`, `map_zoom`, `project_save` |
+| Layers | `list_layers`, `layer_info`, `layer_add`, `layer_remove`, `layer_visibility`, `layer_style`, `layer_labels`, `layer_definition_query`, `layer_select`, `selection_clear`, `layer_features`, `field_statistics` |
+| Bookmarks and layouts | `bookmark_list/add/apply/remove`, `layout_list`, `layout_export` |
+| Editing | `edit_attributes`, `edit_add_features`, `edit_delete_features` |
+| Geoprocessing | `gp_search`, `gp_tool_info`, `gp_policy`, `run_geoprocessing` — about 2,000 Pro tools, each classified from its own parameter metadata |
+| Ribbon | `ribbon_tabs`, `ribbon_search`, `ribbon_info`, `ribbon_run` — Pro's ribbon commands, from its own DAML |
+| PDF and scan digitizing | `pdf_add_to_map`, `pdf_view`, `digitize_features`, `digitize_cogo`, and the `scan_*` set below |
+
+Layers can be referred to by a friendly name: partial matches work, and `@selected` means
+the layer you have selected in the Contents pane.
+
+### Safety model
+
+The assistant never gets a free hand. Every call goes through `McpPolicy.cs`:
+
+| Geoprocessing tier | Rule |
+|---|---|
+| read | runs freely |
+| write | creates **new** data only: every output must be a path that does not exist yet, inside the allowed folders |
+| in-place | modifies existing data, only if it already lives inside the allowed folders |
+| review | creates data somewhere its parameters do not state: denied until you allow it |
+| dangerous | deletes, disables, publishes or administers: never runs |
+
+Tools missing from the catalog are denied, and tools that execute code (Calculate Field,
+Raster Calculator, ...) also pass a code-token guard. Feature deletion is off by default and
+capped at 5,000 edited features per call. Ribbon commands are limited to the Mapping and
+Layout modules unless you extend the allow-list. You can tighten or loosen all of this in
+`%LOCALAPPDATA%\LandTreeAnalyzer\mcp-policy.json`; a broken policy file falls back to the
+strict defaults, and every decision is written to `mcp-audit.log` in the same folder.
+
+### PDF digitizing
+
+For accurate PDF work: calibrate `pdf_add_to_map` with `control_points` (e.g. parcel corners from
+`digitize_cogo`) instead of a plain scale - the affine fit absorbs scanner skew and reports residuals.
+`digitize_features` takes `snap: true`, so vertices only have to be read roughly; they are fitted to
+the drawn linework on the scan. `pdf_view` with `overlay` draws project feature classes on the scan
+for QA. Give every attribute in `fields` on a layer's first call (adding fields later fails once
+the layer is open in Pro); `replace: true` empties a class without needing a schema lock.
+
+PDF rendering uses `pypdfium2`, not part of ArcGIS Pro's Python; install it once:
+
+```powershell
+& "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe" -m pip install --target "$env:LOCALAPPDATA\LandTreeAnalyzer\pylibs" pypdfium2
+```
+
+### Scan digitizing (graph-first): `scan_*` tools
+
+For scanned plans use the `scan_*` tools (backend: `backend/scan_cli.py` + `backend/scanvec/`), not `digitize_*`:
+
+1. `scan_prepare` reads the embedded scan at native resolution, thins ink to a skeleton, builds a planar graph with ONE shared
+   vertex table and fits every straight edge to the grayscale (sub-pixel). Dashed and faint lines become overlay edges.
+2. `scan_view` / `scan_list` show numbered faces, edges and vertices - the assistant picks **ids**, never coordinates.
+3. `scan_assign` labels faces/edges/points; `scan_calibrate` (from `scan_cogo` corners) fits pixel -> ground;
+   `scan_edit` regularizes (exact parallel/perpendicular per building cluster), closes breaks, removes noise edges.
+4. `scan_qa` must pass before `scan_commit` (overlap, stroke-centre offset, near-miss ends); commit reads layers back.
+
+Because neighbouring faces share vertices, polygons cannot overlap or leave gaps. Regression test with known geometry:
+`python -m scanvec.selftest` (synthetic drawing, measured IoU / boundary error in pixels).
+Measured on the 250521 survey: houses IoU 0.99 vs hand work, calibration RMS 0.05 ft from five parcel corners.
+
 ## Architecture
 
 Native .NET UI, detection logic in Python (run through ArcGIS Pro's own
@@ -166,6 +256,9 @@ it in C# would risk reintroducing bugs that pipeline already fixed.
 ```text
 ArcGIS Pro process (.NET)
   Ribbon tab / buttons  ->  DockPane (WPF UI)  <-  Map click tools
+  MCP server (127.0.0.1:8765)  ->  permission policy  ->  Pro SDK / GP / ribbon
+      ^                              + Asisten MCP approval panel, audit log
+      |  Claude Code / Claude Desktop / any MCP client
           |
           |  raster/layer paths + parameters
           v
@@ -197,6 +290,13 @@ Key files:
   panel itself.
 - `PythonBackendService.cs` — shells out to
   `arcgispro-py3\python.exe backend/detect.py`, reads back a JSON summary.
+- `McpServer.cs` — the MCP endpoint and tool list; `McpPolicy.cs` — the
+  permission rules and audit log; `McpSdk.cs` / `McpGp.cs` / `McpRibbon.cs` —
+  Pro SDK, geoprocessing and ribbon tools; `McpPanelViewModel.cs` — the
+  Asisten MCP panel.
+- `backend/scanvec/` — graph-first scan digitizing engine behind the `scan_*`
+  tools; `backend/gp_catalog.py` and `backend/ribbon_inventory.py` build the
+  geoprocessing and ribbon catalogs from Pro's own metadata.
 - `backend/raster_io.py` — reads an RGB(+alpha) raster via
   `arcpy.RasterToNumPyArray`, shared by `detector.py` and `yolo_detector.py`.
 - `backend/detector.py` — ExG + Gaussian matched filter (Natural Forest
@@ -278,49 +378,6 @@ report without checking against the orthophoto.
 **Land Clearing Detection** and **Road/Trail Extraction** have been checked
 against real human-digitized ground truth and tuned accordingly — see
 [docs/DEVLOG.md](docs/DEVLOG.md) for the numbers.
-
-## MCP server (Claude Code / Claude Desktop -> ArcGIS Pro)
-
-The add-in starts an MCP server inside ArcGIS Pro at startup (`McpServer.cs`,
-`http://127.0.0.1:8765/mcp/`, localhost only). Auth is a bearer token generated on first
-run and kept in `%LOCALAPPDATA%\LandTreeAnalyzer\mcp-token.txt`:
-
-```powershell
-claude mcp add --transport http arcgis http://127.0.0.1:8765/mcp/ --header "Authorization: Bearer $(Get-Content $env:LOCALAPPDATA\LandTreeAnalyzer\mcp-token.txt)"
-```
-
-Tools: `list_layers`, `detect_trees`, `detect_land_clearing`, `extract_roads` (same defaults as
-the Analyze tab, no AI validation), and PDF digitizing: `pdf_add_to_map` (render + calibrate
-scale), `pdf_view` (zoomable crop with pixel grid), `digitize_features` (trace from pixels),
-`digitize_cogo` (bearing/distance boundary with misclosure + area check). Needs an open map.
-
-For accurate PDF work: calibrate `pdf_add_to_map` with `control_points` (e.g. parcel corners from
-`digitize_cogo`) instead of a plain scale - the affine fit absorbs scanner skew and reports residuals.
-`digitize_features` takes `snap: true`, so vertices only have to be read roughly; they are fitted to
-the drawn linework on the scan. `pdf_view` with `overlay` draws project feature classes on the scan
-for QA. Give every attribute in `fields` on a layer's first call (adding fields later fails once
-the layer is open in Pro); `replace: true` empties a class without needing a schema lock.
-
-PDF rendering uses `pypdfium2`, not part of ArcGIS Pro's Python; install it once:
-
-```powershell
-& "C:\Program Files\ArcGIS\Pro\bin\Python\envs\arcgispro-py3\python.exe" -m pip install --target "$env:LOCALAPPDATA\LandTreeAnalyzer\pylibs" pypdfium2
-```
-
-### Scan digitizing (graph-first): `scan_*` tools
-
-For scanned plans use the `scan_*` tools (backend: `backend/scan_cli.py` + `backend/scanvec/`), not `digitize_*`:
-
-1. `scan_prepare` reads the embedded scan at native resolution, thins ink to a skeleton, builds a planar graph with ONE shared
-   vertex table and fits every straight edge to the grayscale (sub-pixel). Dashed and faint lines become overlay edges.
-2. `scan_view` / `scan_list` show numbered faces, edges and vertices - the assistant picks **ids**, never coordinates.
-3. `scan_assign` labels faces/edges/points; `scan_calibrate` (from `scan_cogo` corners) fits pixel -> ground;
-   `scan_edit` regularizes (exact parallel/perpendicular per building cluster), closes breaks, removes noise edges.
-4. `scan_qa` must pass before `scan_commit` (overlap, stroke-centre offset, near-miss ends); commit reads layers back.
-
-Because neighbouring faces share vertices, polygons cannot overlap or leave gaps. Regression test with known geometry:
-`python -m scanvec.selftest` (synthetic drawing, measured IoU / boundary error in pixels).
-Measured on the 250521 survey: houses IoU 0.99 vs hand work, calibration RMS 0.05 ft from five parcel corners.
 
 ## Contributing
 
