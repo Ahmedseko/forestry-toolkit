@@ -163,44 +163,25 @@ bundled Python). The detection pipeline is numpy/scipy-heavy and has been
 through a lot of tuning against the QGIS plugin it's ported from — rewriting
 it in C# would risk reintroducing bugs that pipeline already fixed.
 
-```mermaid
-flowchart LR
-    subgraph Pro["ArcGIS Pro process (.NET)"]
-        Ribbon["Ribbon tab / buttons"]
-        DockPane["DockPane WPF UI"]
-        MapTool["Map click tools"]
-        Ribbon --> DockPane
-        MapTool --> DockPane
-    end
+```text
+ArcGIS Pro process (.NET)
+  Ribbon tab / buttons  ->  DockPane (WPF UI)  <-  Map click tools
+          |
+          |  raster/layer paths + parameters
+          v
+Python subprocess (Pro's own conda env)
+  PythonBackendService.cs  ->  backend/*.py
+  numpy / scipy / scikit-image, ExG + Gaussian filter, YOLOv8 / U-Net (ONNX)
+          |                          .
+          |  mask / points / lines   . candidate crops (optional, your own key)
+          v                          v
+  arcpy GP tools              AI vision check (Gemini / OpenAI / Claude)
+          |                          .
+          |  <........ accept / reject
+          v
+Feature class in the project gdb  ->  loaded onto the map, symbolized
 
-    subgraph Py["Python subprocess (Pro's own conda env)"]
-        Service["PythonBackendService.cs"]
-        Scripts["backend/*.py"]
-        Algo["numpy / scipy / scikit-image<br/>ExG + Gaussian filter, YOLOv8/U-Net (ONNX)"]
-        Service --> Scripts --> Algo
-    end
-
-    AI["Optional AI vision check<br/>(Gemini / OpenAI / Claude, your own key)"]
-    GP["arcpy GP tools"]
-    FC[("Feature class in the project gdb")]
-    Map["Loaded back onto the map, symbolized"]
-
-    DockPane -- "raster/layer paths + params" --> Service
-    Algo -- "mask / points / lines" --> GP
-    Algo -. "candidate crops, if enabled" .-> AI
-    AI -. "accept/reject" .-> GP
-    GP --> FC --> Map
-    Service -- "progress / stage text" --> DockPane
-
-    classDef arcgis fill:#dbeafe,stroke:#2563eb,color:#1e293b
-    classDef python fill:#dcfce7,stroke:#16a34a,color:#1e293b
-    classDef optional fill:#fef3c7,stroke:#d97706,color:#1e293b,stroke-dasharray: 4 3
-    classDef data fill:#ede9fe,stroke:#7c3aed,color:#1e293b
-
-    class Ribbon,DockPane,MapTool arcgis
-    class Service,Scripts,Algo python
-    class AI optional
-    class GP,FC,Map data
+Progress and stage text flow back from the subprocess to the DockPane.
 ```
 
 ```text
