@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/images/banner.png" alt="Forestry Toolkit: ArcGIS Pro add-in for forestry and geospatial analysis (GIS, forestry, GeoAI, MCP, drone)" width="720">
+<img src="docs/images/banner.png" alt="Forestry Toolkit: ArcGIS Pro add-in for forestry and geospatial analysis" width="720">
 
 [![Stars](https://img.shields.io/github/stars/Ahmedseko/forestry-toolkit?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/stargazers)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
