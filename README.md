@@ -38,7 +38,7 @@ LandTree Analyzer. It's still being tuned for accuracy — see
 (the add-in uses Pro's own libraries and Python and does not include them).
 Spatial Analyst is needed only for Slope from DEM.
 
-1. Download `ForestryToolkit.esriAddinX` from the
+1. Download `ForestryToolkit-<version>.esriAddinX` from the
    [latest release](https://github.com/Ahmedseko/forestry-toolkit/releases/latest).
 2. Close ArcGIS Pro, double-click the file, and click **Install Add-In** in the
    dialog (the add-in is unsigned, so this prompt is expected).
