@@ -1,22 +1,16 @@
-# Screenshots
+# Images used by the main README
 
-Drop real screenshots here with these exact filenames - the main `README.md`
-already references them, so a file landing here is all it takes, no markdown
-editing needed.
-
-| Filename | What to capture |
+| File | What it shows |
 |---|---|
-| `panel-overview.png` | The DockPane open on a real project - Analyze tab, a few sections expanded, ideally with a raster loaded in the map behind it. |
-| `land-clearing-result.png` | A Land Clearing Detection result (the orange-brown fill polygons) over its source orthophoto. |
-| `road-extraction-result.png` | A Road/Trail Extraction result (yellow centerlines) over its source orthophoto, ideally showing a fork or junction. |
-| `color-sampler.png` | The Color Reference Sampler panel mid-session (category locked, a few sample points visible in the Contents pane or map). |
+| `banner.png` | Project banner at the top of the README (also usable as the GitHub social preview). |
+| `ribbon.png` | The Forestry Toolkit ribbon tab. |
+| `mcp-panel.png` | The Asisten MCP panel. The Recent activity details are blanked out on purpose (they contained project paths and layer names). |
+| `land-clearing-result.png` | A Land Clearing Detection result (yellow outlines) over a drone orthophoto. |
 
-`tree-detection-result.png` is deliberately not in the main README's screenshot
-grid - Tree Detection still has open accuracy issues (see the README's own
-callout + Status section), not something to lead the README with yet. Leave it
-out until that's resolved, don't just add it back for "completeness".
+Not shown on purpose: a Tree Detection result. Tree Detection still has open
+accuracy issues (see the README's Known limitations), so it isn't a screenshot
+to lead with yet.
 
-PNG preferred (crisp UI text); keep each under a few MB - GitHub renders large
-images fine but they're slow to load in a README. Crop out anything
-client-confidential (site names, coordinates you don't want public) before
-committing, since this is a public repo.
+This is a public repo: before adding a screenshot, crop or blank out anything
+client-confidential (site names, project paths, layer names, coordinates).
+PNG preferred; keep each under a few MB.

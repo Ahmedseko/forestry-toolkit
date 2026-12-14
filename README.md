@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="docs/images/banner.png" alt="Forestry Toolkit: ArcGIS Pro add-in for forestry and geospatial analysis (GIS, forestry, GeoAI, MCP, drone)" width="720">
+
 [![Stars](https://img.shields.io/github/stars/Ahmedseko/forestry-toolkit?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/stargazers)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/Ahmedseko/forestry-toolkit?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/commits/main)
@@ -73,6 +75,8 @@ Screen captures from ArcGIS Pro, hosted as [release assets](https://github.com/A
 
 Open the **Forestry Toolkit** ribbon tab, then the **Forestry Toolkit**
 button. The panel has 8 tabs.
+
+![The Forestry Toolkit ribbon tab in ArcGIS Pro: Forestry Toolkit, Asisten MCP, Photo Popup, Detect Trees and Cancel buttons](docs/images/ribbon.png)
 
 ### Prepare
 
@@ -173,6 +177,8 @@ switch in the panel). It shows:
 - a **Stop** button, a **Pause MCP** switch (every call is rejected while paused), and an
   option to make the map follow the work;
 - a history of calls, usage stats, and a copy-address button for connecting a client.
+
+<img src="docs/images/mcp-panel.png" alt="The Asisten MCP panel: server status, Pause MCP, recent activity, and safety rules" width="360">
 
 Auth is a bearer token generated on first run, kept in
 `%LOCALAPPDATA%\LandTreeAnalyzer\mcp-token.txt`:
