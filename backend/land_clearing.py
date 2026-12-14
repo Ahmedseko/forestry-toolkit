@@ -73,8 +73,8 @@ WATER_BRIGHTNESS_MAX = 150.0
 #
 # OPENING_ITERATIONS was originally 10 (added 2026-07-31 to fix a result that looked "too
 # busy/jagged, not like human digitization") - measured against real human-digitized
-# ground truth on a 1m/px orthophoto tile on 2026-08-02 (see D:\Data Bukaan\Digitasi Juli
-# 2026, the Lampunut tile + its "...Land_Aktif-selesai_Disturb" shapefile), that was
+# ground truth on a 1m/px orthophoto tile on 2026-08-02 (a local ground-truth set that is
+# not in this repo), that was
 # erasing legitimate small clearings along with noise: recall 73.1%/precision 92.4%
 # (F1 81.6%) at 10 vs. recall 80.0%/precision 77.2% (F1 78.6%) with opening removed
 # entirely - too much real area lost either way. A sweep over opening=0..10 (closing held

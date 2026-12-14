@@ -4,7 +4,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.environ["LOCALAPPDATA"], "LandTreeAnalyzer", "pylibs"))
 from scipy import ndimage as ndi
 
-PDF = r"C:\Users\ahmedseko\Downloads\Documents\250521_Land Survey SCAN.pdf"
+PDF = os.environ.get("SCAN_VEC_PDF", r"C:\path\to\your_scan.pdf")   # job-specific: set SCAN_VEC_PDF
 NATIVE = os.path.join(os.environ["LOCALAPPDATA"], "LandTreeAnalyzer", "pdf", "native300.npy")
 S = 3.0   # native px per 100-dpi px
 

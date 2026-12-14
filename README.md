@@ -250,7 +250,7 @@ For scanned plans use the `scan_*` tools (backend: `backend/scan_cli.py` + `back
 
 Because neighbouring faces share vertices, polygons cannot overlap or leave gaps. Regression test with known geometry:
 `python -m scanvec.selftest` (synthetic drawing, measured IoU / boundary error in pixels).
-Measured on the 250521 survey: houses IoU 0.99 vs hand work, calibration RMS 0.05 ft from five parcel corners.
+Measured on a real land-survey scan: houses IoU 0.99 vs hand work, calibration RMS 0.05 ft from five parcel corners.
 
 ## Architecture
 
@@ -308,7 +308,8 @@ Key files:
 - `backend/detector.py` — ExG + Gaussian matched filter (Natural Forest
   profile, and the Oil Palm fallback when the YOLO model isn't available).
 - `backend/yolo_detector.py` — local YOLOv8n ONNX, the primary Oil Palm
-  detector (F1 90.4% vs. 72.7% for the older hybrid path — see
+  detector (F1 90.4% vs. 72.7% for the older hybrid path, measured on the
+  author's own test tiles — not an independent validation; see
   [docs/DEVLOG.md](docs/DEVLOG.md)).
 - `backend/detect.py` — CLI entry point: runs the right algorithm per
   profile, writes a feature class + JSON summary.
@@ -404,7 +405,14 @@ The code in this repository is released under the [MIT License](LICENSE),
 © 2026 Ahmed Seko. That includes the Python detection code in `backend/`,
 which is ported from the author's own QGIS plugin, LandTree Analyzer.
 
-The MIT License does **not** cover everything bundled in the repo: the model
-weights, the Tesseract language data, and the data they were trained on have
-their own terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) before
+The MIT License does **not** cover everything bundled in the repo:
+
+- `backend/sawit_detector.onnx` (the oil palm model) is a YOLOv8n model
+  trained with Ultralytics' framework, so it is treated as **AGPL-3.0**, not
+  MIT. Its training images are CC BY 4.0 (attribution in the notices file).
+- `backend/road_unet.onnx` was trained on the Massachusetts Roads Dataset,
+  whose terms apply to the weights.
+- The Tesseract language data is Apache-2.0.
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details before
 redistributing or using this commercially.

@@ -4,7 +4,7 @@ skeleton of the ink -> probabilistic Hough -> cluster collinear segments (so das
 -> refit every cluster on the actual skeleton pixels (robust) -> extents from the pixels.
 """
 import sys, os, json, math, time, numpy as np, cv2
-sp = r"C:\Users\AHMEDS~1\AppData\Local\Temp\claude\c--Users-ahmedseko-Documents-GitHub-arcgis\230945df-71ce-4466-948a-46143352069a\scratchpad"
+sp = os.path.dirname(os.path.abspath(__file__))   # sibling modules (nv, vec2, atlas, ...) live next to this file
 sys.path.insert(0, sp)
 import nv
 from skimage.morphology import skeletonize, remove_small_objects

@@ -1,6 +1,6 @@
 """Closed faces of the drawing: white regions enclosed by the skeleton of the ink (boundary = stroke centre line)."""
 import sys, os, json, numpy as np, cv2
-sp = r"C:\Users\AHMEDS~1\AppData\Local\Temp\claude\c--Users-ahmedseko-Documents-GitHub-arcgis\230945df-71ce-4466-948a-46143352069a\scratchpad"
+sp = os.path.dirname(os.path.abspath(__file__))   # sibling modules (nv, vec2, atlas, ...) live next to this file
 sys.path.insert(0, sp)
 import nv, atlas
 from scipy import ndimage as ndi

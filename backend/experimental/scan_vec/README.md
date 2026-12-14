@@ -1,7 +1,7 @@
 # scan_vec - native-resolution vectorization of scanned plans (experimental)
 
-Worked out on the "250521 Land Survey SCAN" job; **job-specific paths and ids are still hard-coded**
-(scratchpad dir, feature ids, seeds) - it documents the method, it is not yet a reusable tool.
+Worked out on one real land-survey scan job; **job-specific ids and seeds are still hard-coded**
+(the scan and geodatabase paths come from `SCAN_VEC_PDF` / `SCAN_VEC_GDB`) - it documents the method, it is not yet a reusable tool.
 
 Pipeline (all at the scan's native 300 dpi, ~0.13 ft/px):
 

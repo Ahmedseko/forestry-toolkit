@@ -5,9 +5,9 @@ using System.Linq;
 
 namespace TreeCounterAddin
 {
-    // Friendly layer lookup so long names (e.g. "260714_LampunutView_1m.tif") need not be typed in full:
+    // Friendly layer lookup so long names (e.g. "260714_SiteView_1m.tif") need not be typed in full:
     //   "@selected"        the layer currently selected in the Contents pane
-    //   exact name, then case-insensitive name, then a unique "contains" / all-words match ("lampunut", "lampunut 1m")
+    //   exact name, then case-insensitive name, then a unique "contains" / all-words match ("siteview", "siteview 1m")
     // More than one match is never guessed - the candidates are returned so the caller can ask.
     internal static class McpLayers
     {

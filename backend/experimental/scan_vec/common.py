@@ -1,5 +1,5 @@
 import sys, os, json, math, numpy as np
-sp = r"C:\Users\AHMEDS~1\AppData\Local\Temp\claude\c--Users-ahmedseko-Documents-GitHub-arcgis\230945df-71ce-4466-948a-46143352069a\scratchpad"
+sp = os.path.dirname(os.path.abspath(__file__))   # sibling modules (nv, vec2, atlas, ...) live next to this file
 sys.path.insert(0, sp)
 import nv, vec2, cv2, arcpy, shapely
 from shapely import wkt
@@ -9,7 +9,7 @@ from scipy import ndimage as ndi
 AFF = [0.133613, 0.000678, -2.066677, 0.000964, -0.133295, 718.90899]   # native px -> ground ft
 a_, b_, c_, d_, e_, f_ = AFF
 DET = a_ * e_ - b_ * d_
-GDB = r"D:\PETA TUK\PETA TUK\PETA TUK.gdb"
+GDB = os.environ.get("SCAN_VEC_GDB", r"C:\path\to\your_project.gdb")   # job-specific: set SCAN_VEC_GDB
 
 
 def g2p(X, Y):

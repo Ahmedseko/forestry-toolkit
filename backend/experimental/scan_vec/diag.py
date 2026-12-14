@@ -1,5 +1,5 @@
 import sys, json, math, numpy as np, os
-sp = r"C:\Users\AHMEDS~1\AppData\Local\Temp\claude\c--Users-ahmedseko-Documents-GitHub-arcgis\230945df-71ce-4466-948a-46143352069a\scratchpad"
+sp = os.path.dirname(os.path.abspath(__file__))   # sibling modules (nv, vec2, atlas, ...) live next to this file
 sys.path.insert(0, sp)
 import nv, arcpy, shapely
 from shapely import wkt
@@ -15,7 +15,7 @@ def g2p(X, Y):
 def geom_px(sh):
     return shapely.transform(sh, lambda arr: np.array([g2p(x, y) for x, y in arr]))
 
-GDB = r"D:\PETA TUK\PETA TUK\PETA TUK.gdb"
+GDB = os.environ.get("SCAN_VEC_GDB", r"C:\path\to\your_project.gdb")   # job-specific: set SCAN_VEC_GDB
 LAY = ["SV_Parcel", "SV_BoundaryCalls", "SV_Roads", "SV_Concrete", "SV_Asphalt", "SV_Utilities", "SV_Adjoiners", "SV_Setbacks", "SV_Buildings"]
 sc = nv.Scan()
 ink = sc.ink
