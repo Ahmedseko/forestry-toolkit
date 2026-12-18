@@ -11,8 +11,9 @@
 
 [![ArcGIS Pro 3.x](https://img.shields.io/badge/ArcGIS_Pro-3.x-1a1a1a?style=flat-square)](#build--deploy)
 [![Download .esriAddinX](https://img.shields.io/badge/%E2%AC%87_Download-ForestryToolkit.esriAddinX-0078D4?style=flat-square)](https://github.com/Ahmedseko/forestry-toolkit/releases/latest)
+[![Sponsor](https://img.shields.io/badge/%E2%99%A5_Sponsor-Ahmedseko-db61a2?style=flat-square)](https://github.com/sponsors/Ahmedseko)
 
-[Releases](https://github.com/Ahmedseko/forestry-toolkit/releases) · [Devlog](docs/DEVLOG.md) · [Report an Issue](https://github.com/Ahmedseko/forestry-toolkit/issues)
+[Releases](https://github.com/Ahmedseko/forestry-toolkit/releases) · [Devlog](docs/DEVLOG.md) · [Report an Issue](https://github.com/Ahmedseko/forestry-toolkit/issues) · [Sponsor](#support-the-project)
 
 </div>
 
@@ -398,6 +399,33 @@ parameter sweep.
 Detection quality is limited mainly by ground truth, not code: point-level
 tree-crown labels at ~5 cm/px, and digitized road/clearing polygons from other
 sites, are the most valuable contributions.
+
+## Support the Project
+
+Forestry Toolkit is free and open source, and it is developed and maintained
+by one person. If it saves you time, or you would like to see it keep
+improving, you can support the work through
+[GitHub Sponsors](https://github.com/sponsors/Ahmedseko). Sponsorship is
+entirely optional; issues, feedback and ground-truth data (see
+[Contributing](#contributing)) are just as valuable.
+
+Sponsorship helps cover:
+
+- Open-source development and maintenance.
+- GIS and GeoAI research.
+- Software testing and documentation.
+- Development hardware and infrastructure.
+- Cross-platform development and testing.
+
+<div align="center">
+
+[![Sponsor on GitHub](https://img.shields.io/badge/%E2%99%A5_Sponsor_on_GitHub-db61a2?style=for-the-badge)](https://github.com/sponsors/Ahmedseko)
+
+</div>
+
+<!-- Sponsor appreciation: when there are sponsors who agree to be listed,
+     add a "### Thank you" heading here with a plain list of names/links.
+     Leave this comment in place until then so nothing empty is rendered. -->
 
 ## License
 
